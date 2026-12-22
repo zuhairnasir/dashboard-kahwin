@@ -1181,7 +1181,7 @@
               <span class="g-prog"><i class="track"><i style="width:${pct}%"></i></i>${t.done}/${items.length}</span>
               <span class="num g-cost">${formatNum(t.paid + t.unpaid)}</span>
               <span class="num g-paid">${formatNum(t.paid)}</span>
-              <span class="num g-sum">${t.unpaid > 0 ? formatNum(t.unpaid) : (t.paid > 0 ? '✅ Lunas' : '0.00')}</span>
+              <span class="num g-sum">${t.unpaid > 0 ? formatNum(t.unpaid) : (t.paid > 0 ? '✅ Selesai' : '0.00')}</span>
             </button>
           </div>
           <div class="group-card-body">
@@ -1212,7 +1212,7 @@
           <td class="t-tick"><button type="button" class="tick-btn ${isPaid ? 'ticked' : ''}" aria-pressed="${isPaid}" aria-label="${isPaid ? 'Tandakan belum' : 'Tandakan siap'}: ${name}" onclick="${api}.quickToggleStatus('${item.id}')"></button></td>
           <td class="t-name"><b>${name}</b>${isAll ? `<small>${PHASE_ICON[item.phase] || ''} ${escapeHtml((EVENTS.find(e => e.id === item.phase) || {}).title || item.phaseTitle || '')}</small>` : ''}${showGroupInRow ? `<small>${groupIcon(item.groupTitle)} ${escapeHtml(cleanTitle(item.groupTitle || item.category))}</small>` : ''}${item.notes ? `<small class="note">📝 ${escapeHtml(item.notes)}</small>` : ''}${shared ? `<span class="split">${['Lelaki', 'Perempuan'].map(side => {
             const ok = halfPaid(item, side), dah = sidePaid(item, side, full), pct = formatPct(sidePct(item, side));
-            const state = ok ? '✅ lunas' : dah > 0 ? `🟣 dah ${formatNum(dah)}` : '⏳ belum';
+            const state = ok ? '✅ selesai' : dah > 0 ? `🟣 dah ${formatNum(dah)}` : '⏳ belum';
             return `<button type="button" class="half ${ok ? 'ok' : dah > 0 ? 'some' : ''}" aria-pressed="${ok}" aria-label="Bahagian ${side.toLowerCase()} ${pct}, ${formatRM(parts[side])}, ${ok ? 'sudah bayar' : dah > 0 ? 'sudah bayar ' + formatRM(dah) : 'belum bayar'}: ${name}" onclick="${api}.toggleHalfPaid('${item.id}', '${side}')"><span>${PARTY[side].icon} ${pct}</span><b>${full > 0 ? formatNum(parts[side]) : '-'}</b><em>${state}</em></button>`;
           }).join('')}</span>` : ''}</td>
           <td class="t-party">${p.icon} ${p.label}${shared ? `<button type="button" class="split-edit" onclick="${api}.openSplit('${item.id}')" aria-label="Bahagi kos ${name}">⚖️ Bahagi</button>` : ''}</td>
@@ -1465,7 +1465,7 @@
     document.querySelectorAll('#split-presets button').forEach(b => b.setAttribute('aria-pressed', Math.abs(Number(b.dataset.l) - splitPctL) < 0.005));
     [['l', s.Lelaki], ['p', s.Perempuan], ['one', total]].forEach(([k, share]) => {
       const left = Math.round((share - num('split-paid-' + k)) * 100) / 100;
-      el('split-left-' + k).textContent = !total ? 'Isi jumlah kos dahulu' : left > 0 ? `Baki ${formatRM(left)}` : left < 0 ? `Terlebih ${formatRM(-left)}` : '✅ Lunas';
+      el('split-left-' + k).textContent = !total ? 'Isi jumlah kos dahulu' : left > 0 ? `Baki ${formatRM(left)}` : left < 0 ? `Terlebih ${formatRM(-left)}` : '✅ Selesai';
     });
   }
 
@@ -3336,7 +3336,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
         const t = cost(list);
         return `<tbody><tr class="g"><td colspan="3">${e(cleanTitle(title))}</td>${nums(t)}<td>${t.done}/${list.length} siap</td></tr>` + list.map(i => {
           const a = getItemAmounts(i);
-          return `<tr><td class="box">${a.isPaid ? '☑' : '☐'}</td><td>${e(i.description)}${i.notes ? `<small>${e(i.notes)}</small>` : ''}</td><td>${PARTY[partyOf(i)].label}${isShared(i) ? ['Lelaki', 'Perempuan'].map(w => `<small>${w} ${formatPct(sidePct(i, w))}${a.val ? ' = ' + formatNum(splitShare(i, a.val)[w]) + (halfPaid(i, w) ? ', lunas' : sidePaid(i, w, a.val) > 0 ? ', dah ' + formatNum(sidePaid(i, w, a.val)) : '') : ''}</small>`).join('') : ''}</td><td class="n">${a.val ? formatNum(a.val) : '-'}</td><td class="n">${a.paid ? formatNum(a.paid) : '-'}</td><td class="n">${a.unpaid ? formatNum(a.unpaid) : '-'}</td><td>${a.isPaid ? 'Selesai' : i.status === 'Deposit' ? 'Deposit' : 'Belum'}</td></tr>`;
+          return `<tr><td class="box">${a.isPaid ? '☑' : '☐'}</td><td>${e(i.description)}${i.notes ? `<small>${e(i.notes)}</small>` : ''}</td><td>${PARTY[partyOf(i)].label}${isShared(i) ? ['Lelaki', 'Perempuan'].map(w => `<small>${w} ${formatPct(sidePct(i, w))}${a.val ? ' = ' + formatNum(splitShare(i, a.val)[w]) + (halfPaid(i, w) ? ', selesai' : sidePaid(i, w, a.val) > 0 ? ', dah ' + formatNum(sidePaid(i, w, a.val)) : '') : ''}</small>`).join('') : ''}</td><td class="n">${a.val ? formatNum(a.val) : '-'}</td><td class="n">${a.paid ? formatNum(a.paid) : '-'}</td><td class="n">${a.unpaid ? formatNum(a.unpaid) : '-'}</td><td>${a.isPaid ? 'Selesai' : i.status === 'Deposit' ? 'Deposit' : 'Belum'}</td></tr>`;
         }).join('') + '</tbody>';
       }).join('');
       return `<section><h2>Belanja: ${ev.title}</h2><p class="sub">${ev.date}, ${ev.venue}</p>
