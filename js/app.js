@@ -2701,7 +2701,7 @@
     const el = document.getElementById('save-state');
     if (!el) return;
     el.dataset.state = status;
-    el.querySelector('span').textContent = { on: 'Tersimpan', syncing: 'Menyimpan', error: 'Belum bersambung', wait: 'Menunggu data' }[status];
+    el.querySelector('span').textContent = { on: 'Tersimpan', syncing: 'Menyimpan', error: 'Luar talian', wait: 'Menunggu' }[status];
   }
 
   // Data pertama mesti datang daripada peranti yang memegang versi terkini Zuhair (lebih 20 item asal
@@ -3001,6 +3001,61 @@
     box.querySelector('summary').innerHTML = `<span class="lbl">🔔 Kemas kini terkini</span><span class="last">${line(log[0])}</span>`;
     box.querySelector('ul').innerHTML = log.slice(0, 15).map(a => `<li>${line(a)}</li>`).join('');
   }
+  // ==================== Cetak seluruh dashboard ====================
+  function buildPrint() {
+    const root = document.getElementById('print-root');
+    const e = escapeHtml;
+    const cost = list => list.reduce((t, i) => { const a = getItemAmounts(i); t.budget += a.budget; t.paid += a.paid; t.due += a.unpaid; t.done += i.status === 'Selesai' ? 1 : 0; return t; }, { budget: 0, paid: 0, due: 0, done: 0 });
+    const nums = t => `<td class="n">${formatNum(t.budget)}</td><td class="n">${formatNum(t.paid + t.due)}</td><td class="n">${formatNum(t.paid)}</td><td class="n">${formatNum(t.due)}</td>`;
+    const heads = '<th class="n">Bajet RM</th><th class="n">Kos RM</th><th class="n">Dibayar RM</th><th class="n">Baki RM</th>';
+    const all = cost(appData.expenses);
+    const byEvent = EVENTS.map(ev => ({ ev, items: appData.expenses.filter(i => i.phase === ev.id) }));
+    const parties = [['Lelaki', 'Pihak lelaki'], ['Perempuan', 'Pihak perempuan'], ['Kongsi', 'Kos bersama']];
+    const partyOf = i => PARTY[i.pihak] ? i.pihak : 'Kongsi';
+
+    const summary = `
+      <h1>Aisyah &amp; Zuhair</h1>
+      <p class="sub">Dashboard perkahwinan, dicetak ${new Date().toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      <h2>Ringkasan ikut majlis</h2>
+      <table><thead><tr><th>Majlis</th><th>Tarikh dan lokasi</th><th class="n">Item siap</th>${heads}</tr></thead><tbody>
+        ${byEvent.map(({ ev, items }) => { const t = cost(items); return `<tr><td><b>${ev.title}</b></td><td>${ev.date}, ${ev.venue}</td><td class="n">${t.done}/${items.length}</td>${nums(t)}</tr>`; }).join('')}
+      </tbody><tfoot><tr><td colspan="2">Jumlah</td><td class="n">${all.done}/${appData.expenses.length}</td>${nums(all)}</tr></tfoot></table>
+      <h2>Ringkasan ikut pihak</h2>
+      <table><thead><tr><th>Pihak</th><th class="n">Item siap</th>${heads}</tr></thead><tbody>
+        ${parties.map(([k, label]) => { const list = appData.expenses.filter(i => partyOf(i) === k), t = cost(list); return `<tr><td><b>${label}</b></td><td class="n">${t.done}/${list.length}</td>${nums(t)}</tr>`; }).join('')}
+      </tbody></table>`;
+
+    const expenses = byEvent.map(({ ev, items }) => {
+      const groups = new Map();
+      items.forEach(i => { const t = i.groupTitle || 'Lain-lain Persiapan'; if (!groups.has(t)) groups.set(t, []); groups.get(t).push(i); });
+      const rows = [...groups].sort((a, b) => getGroupOrderScore(a[0], ev.id) - getGroupOrderScore(b[0], ev.id)).map(([title, list]) => {
+        const t = cost(list);
+        return `<tbody><tr class="g"><td colspan="3">${e(cleanTitle(title))}</td>${nums(t)}<td>${t.done}/${list.length} siap</td></tr>` + list.map(i => {
+          const a = getItemAmounts(i);
+          return `<tr><td class="box">${a.isPaid ? '☑' : '☐'}</td><td>${e(i.description)}${i.notes ? `<small>${e(i.notes)}</small>` : ''}</td><td>${PARTY[partyOf(i)].label}</td><td class="n">${a.budget ? formatNum(a.budget) : '-'}</td><td class="n">${a.val ? formatNum(a.val) : '-'}</td><td class="n">${a.paid ? formatNum(a.paid) : '-'}</td><td class="n">${a.unpaid ? formatNum(a.unpaid) : '-'}</td><td>${a.isPaid ? 'Selesai' : i.status === 'Deposit' ? 'Deposit' : 'Belum'}</td></tr>`;
+        }).join('') + '</tbody>';
+      }).join('');
+      return `<section><h2>Belanja: ${ev.title}</h2><p class="sub">${ev.date}, ${ev.venue}</p>
+        <table class="exp"><thead><tr><th></th><th>Perkara</th><th>Pihak</th>${heads}<th>Status</th></tr></thead>${rows}</table></section>`;
+    }).join('');
+
+    const guests = [['Perempuan', 'Nikah + Sanding', 'belah perempuan'], ['Lelaki', 'Bertandang', 'belah lelaki']].map(([side, title, who]) => {
+      const list = appData.guests.filter(g => g.side === side);
+      const pax = list.reduce((n, g) => n + (Number(g.pax) || 0), 0);
+      return `<section><h2>Tetamu: ${title}</h2><p class="sub">Jemputan ${who}, ${list.length} jemputan, ${pax} pax</p>
+        <table class="gst"><thead><tr><th class="n">Bil</th><th>Nama</th><th>Kumpulan</th><th class="n">Pax</th><th>Kad</th><th>Kehadiran</th></tr></thead><tbody>
+        ${list.map((g, k) => `<tr><td class="n">${k + 1}</td><td>${e(g.nama)}${g.notes ? `<small>${e(g.notes)}</small>` : ''}</td><td>${e(g.group || '')}</td><td class="n">${e(g.pax)}</td><td>${/sudah/i.test(g.kad || '') ? 'Sudah hantar' : 'Belum hantar'}</td><td>${{ 'Akan Hadir': 'Sah hadir', 'Tidak Hadir': 'Tidak hadir', 'Hadir': 'Hadir' }[g.attendance] || 'Belum pasti'}</td></tr>`).join('')}
+        </tbody></table></section>`;
+    }).join('');
+
+    root.innerHTML = summary + expenses + guests;
+  }
+
+  function printAll() {
+    buildPrint();
+    window.print();
+  }
+
   function escapeHtml(str) {
     if (!str) return '';
     return String(str)
@@ -3108,16 +3163,6 @@
       });
     }
 
-    const importInput = document.getElementById('import-file-input');
-    if (importInput) {
-      importInput.addEventListener('change', (e) => {
-        if (e.target.files && e.target.files[0]) {
-          handleImportFile(e.target.files[0]);
-          e.target.value = '';
-        }
-      });
-    }
-
     document.addEventListener('click', (e) => {
       document.querySelectorAll('details.more[open]').forEach(d => {
         if (!d.contains(e.target) || e.target.closest('.menu button')) d.open = false;
@@ -3130,6 +3175,8 @@
     });
 
     initSorting();
+    window.addEventListener('beforeprint', buildPrint);
+    window.addEventListener('afterprint', () => { document.getElementById('print-root').innerHTML = ''; });
 
     // Undo / Redo Header Buttons
     const btnUndo = document.getElementById('btn-undo-header');
@@ -3212,6 +3259,7 @@
     promptUploadGeneralReceipt,
     setExpenseStatus,
     setExpenseSort,
+    printAll,
     moveExpenseItem,
     undoLastAction,
     redoLastAction

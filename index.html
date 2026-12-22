@@ -7,7 +7,7 @@
   <meta name="description" content="Belanja, bayaran dan senarai tetamu perkahwinan Aisyah &amp; Zuhair.">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Yeseva+One&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=7.1">
+  <link rel="stylesheet" href="css/style.css?v=7.2">
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body data-view="expenses">
@@ -25,15 +25,7 @@
         <span id="save-state" data-state="syncing" role="status"><i></i><span>Menyimpan</span></span>
         <button class="mini" id="btn-undo-header" disabled>Undo</button>
         <button class="mini" id="btn-redo-header" disabled style="display:none;">Redo</button>
-        <details class="more wide"><summary>Lagi</summary>
-          <div class="menu">
-            <button type="button" onclick="window.dashboardApp.exportDataJSON()">Simpan backup (JSON)</button>
-            <button type="button" onclick="document.getElementById('import-file-input').click()">Buka backup (JSON)</button>
-            <button type="button" onclick="window.dashboardApp.exportDataCSV()">Eksport ke Excel (CSV)</button>
-            <button type="button" onclick="window.print()">Cetak atau PDF</button>
-          </div>
-        </details>
-        <input type="file" id="import-file-input" accept=".json" hidden>
+        <button class="mini" type="button" onclick="window.dashboardApp.printAll()">Cetak</button>
       </div>
     </div>
   </header>
@@ -387,13 +379,15 @@
 
   <input type="file" id="receipt-upload-input" accept="image/*,application/pdf" style="display:none;">
 
+  <div id="print-root"></div>
+
   <!-- Toast Notifications Container -->
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Core Scripts -->
-  <script src="data/weddingData.js?v=7.1"></script>
-  <script src="data/tetamu.js?v=7.1"></script>
-  <script src="js/app.js?v=7.1"></script>
-  <script src="js/pelamin.js?v=7.1"></script>
+  <script src="data/weddingData.js?v=7.2"></script>
+  <script src="data/tetamu.js?v=7.2"></script>
+  <script src="js/app.js?v=7.2"></script>
+  <script src="js/pelamin.js?v=7.2"></script>
 </body>
 </html>
