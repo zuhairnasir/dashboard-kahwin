@@ -290,6 +290,8 @@
 
   function saveData() {
     try {
+      if (pendingActivity) logActivity(pendingActivity);
+      pendingActivity = null;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
       renderMasterKPI();
       renderMilestoneTracker();
@@ -311,7 +313,10 @@
   const redoStack = [];
   const MAX_HISTORY = 40;
 
+  let pendingActivity = null;
+
   function pushHistoryState(actionName = 'Perubahan') {
+    pendingActivity = actionName;
     try {
       const snapshot = JSON.stringify(appData);
       if (undoStack.length > 0 && undoStack[undoStack.length - 1].data === snapshot) {
@@ -349,7 +354,11 @@
     });
 
     try {
+      const keepLog = appData.activity;
       appData = JSON.parse(lastState.data);
+      if (keepLog) appData.activity = keepLog;
+      logActivity(`Batalkan: ${lastState.name || 'perubahan'}`);
+      triggerGistPushDebounced();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
 
       if (lastState.groupKey) {
@@ -392,7 +401,11 @@
     });
 
     try {
+      const keepLog = appData.activity;
       appData = JSON.parse(nextState.data);
+      if (keepLog) appData.activity = keepLog;
+      logActivity('Buat semula perubahan');
+      triggerGistPushDebounced();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
 
       if (nextState.groupKey) {
@@ -591,7 +604,7 @@
       undoBtnHtml = `<button type="button" class="toast-undo-btn" onclick="event.stopPropagation(); window.dashboardApp.undoLastAction(); this.closest('.toast').remove();">Buat asal</button>`;
     }
 
-    toast.innerHTML = `<div style="display:flex; align-items:center; gap:8px;"><span>${message}</span></div> ${undoBtnHtml}`;
+    toast.innerHTML = `<div style="display:flex; align-items:center; gap:8px;"><span>${escapeHtml(message)}</span></div> ${undoBtnHtml}`;
     container.appendChild(toast);
 
     setTimeout(() => {
@@ -756,6 +769,7 @@
         info.textContent = 'Semua majlis sudah selesai.';
       }
     }
+    renderActivity();
     const badge = document.getElementById('tab-guest-badge');
     if (badge) badge.textContent = appData.guests.length;
   }
@@ -1671,7 +1685,7 @@
     const reader = new FileReader();
     reader.onload = async function(evt) {
       const dataUrl = evt.target.result;
-      const receiptId = isGeneral ? 'doc_' + Date.now() : targetId;
+      const receiptId = isGeneral ? 'doc_' + Date.now() + Math.random().toString(36).slice(2, 6) : targetId;
 
       const receiptRecord = {
         id: receiptId,
@@ -2048,7 +2062,7 @@
         }
       } else {
         pushHistoryState(`Tambah '${desc}'`);
-        targetExpenseId = 'exp_' + Date.now();
+        targetExpenseId = 'exp_' + Date.now() + Math.random().toString(36).slice(2, 6);
         const newExpenseItem = {
           id: targetExpenseId,
           phase,
@@ -2312,7 +2326,7 @@
         }
       } else {
         pushHistoryState(`Tambah tetamu '${nama}'`);
-        const newId = 'gst_' + Date.now();
+        const newId = 'gst_' + Date.now() + Math.random().toString(36).slice(2, 6);
         appData.guests.push({
           id: newId,
           nama,
@@ -2327,7 +2341,7 @@
         showToast(`Tetamu baharu '${nama}' berjaya ditambah! 💌`, 'success', true);
       }
 
-      const targetGuestId = editingGuestId || ('gst_' + Date.now());
+      const targetGuestId = editingGuestId || ('gst_' + Date.now() + Math.random().toString(36).slice(2, 6));
       saveData();
       closeModal('guest-modal');
       renderGuestTable();
@@ -2601,9 +2615,11 @@
   }
 
   function resetToDefault() {
-    if (confirm('Adakah anda pasti ingin memulihkan semua data kembali ke data asal daripada fail Excel? Sebarang pertambahan data baru yang belum dibackup akan dipadam.')) {
+    if (confirm('Adakah anda pasti ingin memulihkan semua data kembali ke data asal daripada fail Excel? Semua perubahan akan dipadam, termasuk pada peranti lain yang disambungkan. Simpan backup dahulu.')) {
       pushHistoryState('Pulihkan ke data asal');
+      const keepLog = appData.activity;
       appData = syncEvents(JSON.parse(JSON.stringify(INITIAL_WEDDING_DATA)));
+      if (keepLog) appData.activity = keepLog;
       saveData();
       syncReceiptFlags();
       showToast('Data telah berjaya dipulihkan kepada data asal Excel! 🔄', 'success', true);
@@ -2620,7 +2636,7 @@
       const saved = localStorage.getItem(GIST_CONFIG_KEY);
       if (saved) return JSON.parse(saved);
     } catch (e) {}
-    return { token: '', gistId: '', autoSync: true, lastSynced: null };
+    return { token: '', gistId: '', who: '', lastSynced: null };
   }
 
   function saveGistConfig(cfg) {
@@ -2655,16 +2671,16 @@
     if (iconEl && labelEl) {
       if (status === 'syncing') {
         iconEl.dataset.state = 'syncing';
-        labelEl.textContent = 'Menyimpan...';
+        labelEl.textContent = 'Menyegerak...';
       } else if (status === 'error') {
         iconEl.dataset.state = 'error';
-        labelEl.textContent = 'Segerak gagal';
+        labelEl.textContent = 'Kongsi: ada masalah';
       } else if (isConnected) {
         iconEl.dataset.state = 'on';
-        labelEl.textContent = 'Segerak aktif';
+        labelEl.textContent = 'Kongsi: aktif';
       } else {
         iconEl.dataset.state = 'off';
-        labelEl.textContent = 'Segerak telefon';
+        labelEl.textContent = 'Kongsi dengan pasangan';
       }
     }
 
@@ -2698,13 +2714,15 @@
     const cfg = getGistConfig();
     const tokenInput = document.getElementById('gist-token-input');
     const idInput = document.getElementById('gist-id-input');
-    const autoSyncToggle = document.getElementById('gist-autosync-toggle');
 
     if (tokenInput) tokenInput.value = cfg.token || '';
     if (idInput) idInput.value = cfg.gistId || '';
-    if (autoSyncToggle) autoSyncToggle.checked = cfg.autoSync !== false;
+    const whoInput = document.getElementById('gist-who');
+    if (whoInput) whoInput.value = cfg.who || 'Zuhair';
 
     updateGistUIStatus();
+    const setup = document.getElementById('gist-setup');
+    if (setup) setup.open = !(cfg.token && cfg.gistId);
     openModal('gist-sync-modal');
   }
 
@@ -2714,7 +2732,7 @@
       public: false,
       files: {
         'wedding_data.json': {
-          content: JSON.stringify(payloadData, null, 2)
+          content: JSON.stringify(payloadData)
         }
       }
     };
@@ -2742,47 +2760,40 @@
   async function saveGistSettings() {
     const token = document.getElementById('gist-token-input')?.value.trim();
     let gistId = document.getElementById('gist-id-input')?.value.trim();
-    const autoSync = document.getElementById('gist-autosync-toggle')?.checked ?? true;
+    const who = document.getElementById('gist-who')?.value || 'Zuhair';
+    const old = getGistConfig();
 
     if (!token) {
-      alert('Sila masukkan GitHub Personal Access Token (PAT). Anda boleh klik pautan di atas untuk mencipta token secara percuma di GitHub.');
+      showToast('Tampal kunci akses GitHub dahulu (langkah 2).', 'error');
+      document.getElementById('gist-token-input')?.focus();
       return;
     }
 
     const connectBtn = document.getElementById('btn-gist-connect');
     if (connectBtn) {
       connectBtn.disabled = true;
-      connectBtn.textContent = '⏳ Menyambung...';
+      connectBtn.textContent = 'Menyambung...';
     }
 
     try {
       if (!gistId) {
-        showToast('Sedang mencipta Gist baharu di akaun GitHub anda...', 'info');
-        gistId = await createNewGist(token, appData);
-        if (document.getElementById('gist-id-input')) {
-          document.getElementById('gist-id-input').value = gistId;
-        }
+        gistId = await createNewGist(token, forCloud(appData));
+        document.getElementById('gist-id-input').value = gistId;
       }
-
-      const cfg = {
-        token,
-        gistId,
-        autoSync,
-        lastSynced: new Date().toISOString()
-      };
-      saveGistConfig(cfg);
-
-      // Push initial state to Gist to verify and ensure it matches
-      await pushDataToGist(true);
-
-      showToast('🎉 Berjaya disambungkan ke GitHub Gist! Segerak awan kini aktif.', 'success');
-      closeModal('gist-sync-modal');
+      if (old.gistId !== gistId) saveSyncMeta(null);
+      saveGistConfig({ token, gistId, who, lastSynced: old.lastSynced || null });
+      await syncNow({ strict: true });
+      document.getElementById('gist-setup').open = false;
+      schedulePoll();
+      showToast('Sambungan aktif. Sekarang hantar pautan kepada pasangan anda.', 'success');
     } catch (err) {
-      alert('Gagal menyambung ke GitHub Gist: ' + err.message + '\n\nSila pastikan Token anda betul dan mempunyai kebenaran "gist".');
+      if (old.gistId) saveGistConfig(old); else localStorage.removeItem(GIST_CONFIG_KEY);
+      updateGistUIStatus();
+      showToast('Gagal menyambung: ' + syncErrorText(err), 'error');
     } finally {
       if (connectBtn) {
         connectBtn.disabled = false;
-        connectBtn.textContent = '🚀 Simpan & Sambung';
+        connectBtn.textContent = 'Simpan';
       }
     }
   }
@@ -2791,7 +2802,7 @@
     const input = document.getElementById('gist-share-link');
     if (!input || !input.value) return;
     navigator.clipboard.writeText(input.value).then(() => {
-      showToast('📋 Pautan segerak handphone disalin! Hantar ke telefon anda (WhatsApp/Telegram).', 'success');
+      showToast('Pautan disalin. Hantar terus kepada pasangan anda sahaja.', 'success');
     }).catch(() => {
       input.select();
       document.execCommand('copy');
@@ -2800,113 +2811,293 @@
   }
 
   function disconnectGist() {
-    if (confirm('Adakah anda pasti ingin memutuskan sambungan Segerak Gist? Data sedia ada di peranti anda tidak akan dipadam.')) {
+    if (confirm('Putuskan sambungan pada peranti ini? Data di peranti ini tidak akan dipadam.')) {
       localStorage.removeItem(GIST_CONFIG_KEY);
+      saveSyncMeta(null);
       updateGistUIStatus();
       closeModal('gist-sync-modal');
-      showToast('Sambungan GitHub Gist telah diputuskan.', 'info');
+      showToast('Sambungan pada peranti ini telah diputuskan.', 'info');
+    }
+  }
+
+  // ==================== Segerak dua hala ====================
+  // Setiap peranti menyimpan "base", iaitu versi terakhir yang disegerakkan. Perubahan kedua-dua
+  // pihak dibandingkan dengan base dan digabung ikut item dan medan, jadi tiada yang ditimpa.
+  const SYNC_META_KEY = 'wedding_gist_sync_base';
+  const POLL_MS = 8000;
+  let syncMeta = loadSyncMeta(); // { base, version, at, etag }
+  let syncAgain = false;
+  let renderPending = false;
+  let pollTimer = null;
+  let syncFails = 0;
+
+  function loadSyncMeta() {
+    try { return JSON.parse(localStorage.getItem(SYNC_META_KEY)) || null; } catch (e) { return null; }
+  }
+  function saveSyncMeta(meta) {
+    syncMeta = meta;
+    try {
+      if (meta) localStorage.setItem(SYNC_META_KEY, JSON.stringify(meta));
+      else localStorage.removeItem(SYNC_META_KEY);
+    } catch (e) {}
+  }
+
+  // Tanda resit bergantung pada fail dalam peranti, jadi tidak dihantar
+  function forCloud(data) {
+    const d = JSON.parse(JSON.stringify(data));
+    (d.expenses || []).forEach(e => { delete e.hasReceipt; });
+    return d;
+  }
+  function stable(v) {
+    if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']';
+    if (v && typeof v === 'object') return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}';
+    return JSON.stringify(v === undefined ? null : v);
+  }
+  const same = (a, b) => a === b || stable(a) === stable(b);
+
+  function mergeFields(b, l, r, prefer) {
+    const out = {};
+    new Set([...Object.keys(l), ...Object.keys(r)]).forEach(k => {
+      const bv = b ? b[k] : undefined, lv = l[k], rv = r[k];
+      const v = same(lv, rv) ? lv : same(lv, bv) ? rv : same(rv, bv) ? lv : (prefer === 'remote' ? rv : lv);
+      if (v !== undefined) out[k] = v;
+    });
+    return out;
+  }
+
+  function mergeList(b, l, r, prefer) {
+    const map = list => new Map((list || []).map(x => [x.id, x]));
+    const B = map(b), L = map(l), R = map(r), kept = new Map();
+    new Set([...L.keys(), ...R.keys()]).forEach(id => {
+      const bi = B.get(id), li = L.get(id), ri = R.get(id);
+      if (li && ri) kept.set(id, mergeFields(bi, li, ri, prefer));
+      else if (!bi) kept.set(id, li || ri);              // baru ditambah
+      else if (!same(li || ri, bi)) kept.set(id, li || ri); // satu padam, satu ubah: kekalkan
+    });
+    // Susunan: ikut pihak yang menyusun semula, kemudian selitkan item baharu pihak lain
+    const inAll = id => B.has(id) && L.has(id) && R.has(id);
+    const seq = list => (list || []).map(x => x.id).filter(inAll).join('|');
+    const localMoved = seq(l) !== seq(b);
+    const first = localMoved && !(prefer === 'remote' && seq(r) !== seq(b)) ? l : r;
+    const second = first === l ? r : l;
+    const order = (first || []).map(x => x.id).filter(id => kept.has(id));
+    const placed = new Set(order);
+    let prev = null;
+    (second || []).forEach(x => {
+      if (kept.has(x.id) && !placed.has(x.id)) {
+        order.splice(prev === null ? 0 : order.indexOf(prev) + 1, 0, x.id);
+        placed.add(x.id);
+      }
+      if (placed.has(x.id)) prev = x.id;
+    });
+    return order.map(id => kept.get(id));
+  }
+
+  function mergeData(b, l, r, prefer = 'local') {
+    b = b || {};
+    const special = ['expenses', 'guests', 'activity', 'groupOrder'];
+    const rest = o => Object.fromEntries(Object.entries(o).filter(([k]) => !special.includes(k)));
+    const out = mergeFields(rest(b), rest(l), rest(r), prefer);
+    out.expenses = mergeList(b.expenses, l.expenses, r.expenses, prefer);
+    out.guests = mergeList(b.guests, l.guests, r.guests, prefer);
+    if (l.groupOrder || r.groupOrder) out.groupOrder = mergeFields(b.groupOrder, l.groupOrder || {}, r.groupOrder || {}, prefer);
+    const log = new Map([...(l.activity || []), ...(r.activity || [])].map(a => [a.id, a]));
+    if (log.size) out.activity = [...log.values()].sort((x, y) => x.at < y.at ? 1 : x.at > y.at ? -1 : x.id < y.id ? 1 : -1).slice(0, 40);
+    return out;
+  }
+
+  // --- Terima perubahan ---
+  const syncBlocked = () => !!document.querySelector('.modal-overlay.active:not(#gist-sync-modal):not(#who-modal)') || document.body.classList.contains('is-sorting');
+  const typing = () => !!document.activeElement?.matches?.('main input, main select, main textarea') || !!document.querySelector('main details.more[open]');
+
+  function applyRemote(merged) {
+    const before = forCloud(appData);
+    const flags = new Set(appData.expenses.filter(e => e.hasReceipt).map(e => e.id));
+    const next = syncEvents(JSON.parse(JSON.stringify(merged)));
+    next.expenses.forEach(e => { if (flags.has(e.id)) e.hasReceipt = true; });
+    // Undo hanya membatalkan perubahan sendiri: masukkan perubahan pasangan ke dalam setiap titik undo
+    const cloud = forCloud(next);
+    [undoStack, redoStack].forEach(stack => stack.forEach(h => {
+      const snap = JSON.parse(h.data);
+      const m = mergeData(before, snap, cloud, 'local');
+      const had = new Set(snap.expenses.filter(e => e.hasReceipt).map(e => e.id));
+      m.expenses.forEach(e => { if (had.has(e.id)) e.hasReceipt = true; });
+      h.data = JSON.stringify(m);
+    }));
+    const known = new Set((appData.activity || []).map(a => a.id));
+    const mine = getGistConfig().who;
+    const news = (next.activity || []).filter(a => !known.has(a.id) && a.who !== mine);
+    appData = next;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    renderPending = true;
+    flushRender();
+    return news;
+  }
+
+  function flushRender() {
+    if (!renderPending || typing() || syncBlocked()) return;
+    renderPending = false;
+    const y = window.scrollY;
+    renderMasterKPI();
+    renderMilestoneTracker();
+    if (currentTab === 'guests') renderGuestTable();
+    else if (currentTab === 'charts') renderCharts();
+    else if (currentTab !== 'receipts') renderExpensesView();
+    window.scrollTo({ top: y, behavior: 'instant' });
+  }
+
+  // --- GitHub ---
+  function gistHeaders(cfg, extra) {
+    const h = { 'Accept': 'application/vnd.github+json', ...extra };
+    if (cfg.token) h['Authorization'] = `token ${cfg.token}`;
+    return h;
+  }
+  function syncError(status) { const e = new Error(`GitHub ${status}`); e.status = status; return e; }
+  function syncErrorText(e) {
+    if (e.status === 401) return 'kunci akses GitHub salah atau sudah tamat tempoh.';
+    if (e.status === 404) return 'data tidak dijumpai, atau kunci akses tiada kebenaran "gist".';
+    if (e.status === 403 || e.status === 429) return 'GitHub mengehadkan akses buat sementara. Cuba lagi sebentar.';
+    return navigator.onLine ? e.message : 'tiada sambungan internet.';
+  }
+  async function readGist(cfg, path, etag) {
+    const res = await fetch(`https://api.github.com/gists/${path}`, { cache: 'no-store', headers: gistHeaders(cfg, etag ? { 'If-None-Match': etag } : {}) });
+    if (res.status === 304) return null;
+    if (!res.ok) throw syncError(res.status);
+    const json = await res.json();
+    const file = json.files && (json.files['wedding_data.json'] || Object.values(json.files)[0]);
+    if (!file) throw new Error('fail data tiada.');
+    const text = file.truncated ? await (await fetch(file.raw_url, { cache: 'no-store' })).text() : file.content;
+    const data = JSON.parse(text);
+    if (!Array.isArray(data.expenses) || !Array.isArray(data.guests)) throw new Error('fail data tidak lengkap.');
+    const head = (json.history || [])[0] || {};
+    return { data: forCloud(syncEvents(data)), version: head.version || null, at: head.committed_at || '', etag: res.headers.get('ETag') };
+  }
+  async function writeGist(cfg, data) {
+    const res = await fetch(`https://api.github.com/gists/${cfg.gistId}`, {
+      method: 'PATCH',
+      headers: gistHeaders(cfg, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ files: { 'wedding_data.json': { content: JSON.stringify(data) } } })
+    });
+    if (!res.ok) throw syncError(res.status);
+    const h = (await res.json()).history || [];
+    return { version: h[0]?.version || null, at: h[0]?.committed_at || '', parent: h[1]?.version || null };
+  }
+
+  // --- Satu pusingan segerak: baca, gabung, hantar jika ada beza ---
+  async function syncNow({ strict = false } = {}) {
+    const cfg = getGistConfig();
+    if (!cfg.gistId) return;
+    if (isGistSyncing) { syncAgain = true; return; }
+    if (syncBlocked()) return;
+    isGistSyncing = true;
+    let news = [];
+    try {
+      const got = await readGist(cfg, cfg.gistId, syncMeta && syncMeta.etag);
+      if (syncBlocked() || getGistConfig().gistId !== cfg.gistId) return;
+      // GitHub kadang-kadang memberi salinan lama sejurus selepas simpan: abaikan
+      if (got && syncMeta && syncMeta.at && got.version !== syncMeta.version && got.at < syncMeta.at) return;
+
+      const firstTime = !syncMeta;
+      let remote = got ? got.data : syncMeta.base;
+      let version = got ? got.version : syncMeta.version;
+      const base = syncMeta ? syncMeta.base : forCloud(syncEvents(JSON.parse(JSON.stringify(INITIAL_WEDDING_DATA))));
+      let merged = mergeData(base, forCloud(appData), remote, firstTime ? 'remote' : 'local');
+      if (!same(merged, forCloud(appData))) news = applyRemote(merged);
+      if (got) saveSyncMeta({ base: remote, version, at: got.at, etag: got.etag });
+
+      if (cfg.token && !same(merged, remote)) {
+        updateGistUIStatus('syncing');
+        for (let i = 0; i < 4; i++) {
+          const put = await writeGist(cfg, merged);
+          const raced = put.parent && version && put.parent !== version;
+          saveSyncMeta({ base: merged, version: put.version, at: put.at, etag: null });
+          if (!raced) break;
+          // Pasangan menyimpan di antara bacaan dan simpanan kita: ambil versinya dan gabung semula
+          const theirs = await readGist(cfg, `${cfg.gistId}/${put.parent}`);
+          const both = mergeData(remote, merged, theirs.data, 'local');
+          version = put.version;
+          remote = merged;
+          if (same(both, merged)) break;
+          const now = mergeData(merged, forCloud(appData), both, 'local');
+          news = news.concat(applyRemote(now));
+          merged = now;
+        }
+      }
+      syncFails = 0;
+      const c = getGistConfig();
+      if (c.gistId === cfg.gistId) saveGistConfig({ ...c, lastSynced: new Date().toISOString() });
+      if (news.length && !firstTime) {
+        showToast(`${news[0].who || 'Pasangan'}: ${news[0].what}${news.length > 1 ? ` (dan ${news.length - 1} lagi)` : ''}`, 'info');
+      }
+    } catch (err) {
+      console.warn('Segerak gagal:', err);
+      syncFails++;
+      updateGistUIStatus('error');
+      if (syncFails === 1 && [401, 404].includes(err.status) && !strict) showToast('Segerak gagal: ' + syncErrorText(err), 'error');
+      if (strict) throw err;
+    } finally {
+      isGistSyncing = false;
+      if (syncAgain) { syncAgain = false; triggerGistPushDebounced(); }
     }
   }
 
   function triggerGistPushDebounced() {
     const cfg = getGistConfig();
-    if (!cfg.token || !cfg.gistId || !cfg.autoSync) return;
-    if (gistSyncDebounceTimer) clearTimeout(gistSyncDebounceTimer);
-    gistSyncDebounceTimer = setTimeout(() => {
-      pushDataToGist(false);
-    }, 1200);
-  }
-
-  async function pushDataToGist(immediate = false) {
-    const cfg = getGistConfig();
     if (!cfg.token || !cfg.gistId) return;
-    if (isGistSyncing && !immediate) return;
-
-    isGistSyncing = true;
-    updateGistUIStatus('syncing');
-
-    try {
-      const payload = {
-        description: 'Dashboard Perkahwinan Aisyah & Zuhair Data',
-        files: {
-          'wedding_data.json': {
-            content: JSON.stringify(appData, null, 2)
-          }
-        }
-      };
-
-      const res = await fetch(`https://api.github.com/gists/${cfg.gistId}`, {
-        method: 'PATCH',
-        headers: {
-          'Accept': 'application/vnd.github+json',
-          'Authorization': `token ${cfg.token}`,
-          'X-GitHub-Api-Version': '2022-11-28',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(payload)
-      });
-
-      if (!res.ok) {
-        throw new Error(`Ralat GitHub ${res.status}`);
-      }
-
-      cfg.lastSynced = new Date().toISOString();
-      saveGistConfig(cfg);
-      updateGistUIStatus('idle');
-      showToast('☁️ Data telah disegerakkan ke GitHub Gist!', 'success');
-    } catch (err) {
-      console.warn('Gagal segerak ke Gist:', err);
-      updateGistUIStatus('error');
-    } finally {
-      isGistSyncing = false;
-    }
+    if (gistSyncDebounceTimer) clearTimeout(gistSyncDebounceTimer);
+    gistSyncDebounceTimer = setTimeout(() => syncNow(), 700);
   }
 
-  async function pullDataFromGist(notify = false) {
+  function schedulePoll() {
+    clearTimeout(pollTimer);
+    const wait = !getGistConfig().token ? 90000 : POLL_MS * Math.min(8, 2 ** syncFails);
+    pollTimer = setTimeout(async () => {
+      flushRender();
+      if (getGistConfig().gistId && document.visibilityState === 'visible') await syncNow();
+      schedulePoll();
+    }, wait);
+  }
+
+  function startSyncLoop() {
+    const wake = () => { if (document.visibilityState === 'visible') syncNow(); };
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('online', wake);
+    document.addEventListener('focusout', () => setTimeout(flushRender, 150));
+    // Tab lain dalam browser yang sama
+    window.addEventListener('storage', e => {
+      if (e.key !== STORAGE_KEY && e.key !== SYNC_META_KEY) return;
+      syncMeta = loadSyncMeta();
+      try {
+        const d = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (d && d.expenses && !same(d, appData)) { appData = d; renderPending = true; flushRender(); }
+      } catch (err) {}
+    });
+    syncNow();
+    schedulePoll();
+  }
+
+  // --- Siapa ubah apa ---
+  function logActivity(what) {
     const cfg = getGistConfig();
     if (!cfg.gistId) return;
-
-    isGistSyncing = true;
-    updateGistUIStatus('syncing');
-
-    try {
-      const headers = { 'Accept': 'application/vnd.github+json' };
-      if (cfg.token) {
-        headers['Authorization'] = `token ${cfg.token}`;
-      }
-
-      const res = await fetch(`https://api.github.com/gists/${cfg.gistId}`, { headers });
-      if (!res.ok) throw new Error(`Ralat GitHub ${res.status}`);
-
-      const data = await res.json();
-      const file = data.files && (data.files['wedding_data.json'] || Object.values(data.files)[0]);
-      if (file && file.content) {
-        const parsed = JSON.parse(file.content);
-        if (parsed && Array.isArray(parsed.expenses)) {
-          appData = syncEvents(parsed);
-          try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
-          } catch (e) {}
-          renderMasterKPI();
-          renderMilestoneTracker();
-          renderPhaseBanners();
-          renderExpensesView();
-          renderGuestTable();
-          if (currentTab === 'charts') renderCharts();
-
-          cfg.lastSynced = new Date().toISOString();
-          saveGistConfig(cfg);
-          updateGistUIStatus('idle');
-          if (notify) showToast('☁️ Data terkini berjaya dimuat turun daripada GitHub Gist!', 'success');
-        }
-      }
-    } catch (err) {
-      console.warn('Gagal muat turun dari Gist:', err);
-      updateGistUIStatus('error');
-      if (notify) showToast('Gagal memuat turun data Gist: ' + err.message, 'error');
-    } finally {
-      isGistSyncing = false;
-    }
+    const entry = { id: 'act_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), who: cfg.who || '', what: String(what).slice(0, 140), at: new Date().toISOString() };
+    appData.activity = [entry, ...(appData.activity || [])].slice(0, 40);
+  }
+  function renderActivity() {
+    const box = document.getElementById('recent');
+    if (!box) return;
+    const log = appData.activity || [];
+    box.hidden = !log.length;
+    if (!log.length) return;
+    const icon = who => who === 'Aisyah' ? '👰' : who === 'Zuhair' ? '🤵' : '👤';
+    const line = a => `<span aria-hidden="true">${icon(a.who)}</span><b>${escapeHtml(a.who || 'Pasangan')}</b> <span class="what">${escapeHtml(a.what)}</span> <time>${escapeHtml(formatTimeAgo(a.at))}</time>`;
+    box.querySelector('summary').innerHTML = `<span class="lbl">🔔 Kemas kini terkini</span><span class="last">${line(log[0])}</span>`;
+    box.querySelector('ul').innerHTML = log.slice(0, 15).map(a => `<li>${line(a)}</li>`).join('');
+  }
+  function setWho(name) {
+    saveGistConfig({ ...getGistConfig(), who: name });
+    closeModal('who-modal');
+    showToast(`Selamat datang, ${name}. Perubahan anda dan pasangan kini dikongsi.`, 'success');
   }
 
   function checkUrlForGistConfig() {
@@ -2926,11 +3117,11 @@
         const decoded = decodeURIComponent(syncParam);
         const [token, gistId] = decoded.split(':::');
         if (gistId) {
-          const cfg = { token: token || '', gistId: gistId.trim(), autoSync: true, lastSynced: null };
-          saveGistConfig(cfg);
+          const old = getGistConfig();
+          if (old.gistId !== gistId.trim()) saveSyncMeta(null);
+          saveGistConfig({ token: token || '', gistId: gistId.trim(), who: old.who || '', lastSynced: null });
           history.replaceState(null, '', window.location.pathname);
-          showToast('🎉 Berjaya menyambung ke GitHub Gist dari pautan!', 'success');
-          pullDataFromGist(true);
+          if (!old.who) setTimeout(() => openModal('who-modal'), 0);
         }
       } catch (e) {
         console.warn('Ralat membaca URL sync:', e);
@@ -3118,11 +3309,7 @@
 
     switchTab('all');
 
-    // Background pull from Gist if configured
-    const gistCfg = getGistConfig();
-    if (gistCfg && gistCfg.gistId) {
-      pullDataFromGist(false);
-    }
+    startSyncLoop();
   }
 
   window.dashboardApp = {
@@ -3154,8 +3341,8 @@
     openGistSyncModal,
     saveGistSettings,
     copyGistShareLink,
+    setWho,
     disconnectGist,
-    pullDataFromGist,
     handleReceiptAction,
     triggerUploadReceipt,
     openReceiptModal,
