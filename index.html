@@ -5,9 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard Perkahwinan Aisyah &amp; Zuhair</title>
   <meta name="description" content="Belanja, bayaran dan senarai tetamu perkahwinan Aisyah &amp; Zuhair.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/ikon-192.png">
+  <link rel="apple-touch-icon" href="assets/ikon-180.png">
+  <meta name="apple-mobile-web-app-title" content="Kahwin A&amp;Z">
+  <meta name="theme-color" content="#ffffff">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Yeseva+One&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=7.2">
+  <link rel="stylesheet" href="css/style.css?v=7.3">
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body data-view="expenses">
@@ -52,6 +57,12 @@
   </section>
 
   <main class="wrap">
+    <aside class="hs-note" id="hs-note" hidden aria-label="Makluman Home Screen">
+      <img src="assets/ikon-180.png" width="52" height="52" alt="">
+      <p><b>Letak dashboard ini di Home Screen</b><span>Buka terus macam app, tak perlu cari link lagi.</span></p>
+      <button type="button" class="btn btn-primary" id="hs-open">Tunjuk cara</button>
+      <button type="button" class="hs-x" id="hs-close" aria-label="Tutup makluman">&times;</button>
+    </aside>
     <details class="recent" id="recent" hidden><summary></summary><ul></ul></details>
     <div class="events" id="milestone-steps-grid" role="group" aria-label="Pilih majlis"></div>
 
@@ -116,6 +127,7 @@
         <section class="chart-card"><h2>💌 Kehadiran tetamu</h2><div class="chart-canvas-wrap"><canvas id="chart-guest-rsvp"></canvas></div></section>
       </div>
     </div>
+    <p class="foot"><button type="button" class="link" id="hs-link" hidden>📱 Cara letak dashboard di Home Screen</button></p>
   </main>
 
   <!-- Modal: Tambah & Kemaskini Perbelanjaan -->
@@ -377,6 +389,49 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="hs-modal">
+    <div class="modal-content" role="dialog" aria-labelledby="hs-title">
+      <div class="modal-header">
+        <h3 class="modal-title" id="hs-title">Letak di Home Screen</h3>
+        <button class="modal-close" type="button" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body hs">
+        <div class="hs-tabs" role="group" aria-label="Pilih peranti">
+          <button type="button" data-device="iphone">iPhone</button><button type="button" data-device="android">Android</button><button type="button" data-device="mac">Mac</button>
+        </div>
+        <div data-steps="iphone">
+          <ol>
+            <li>Buka dashboard ini dalam <b>Safari</b>. Kalau awak buka dari WhatsApp, pilih buka dalam Safari dulu.</li>
+            <li>Tekan butang <b>Share</b> <svg class="share" viewBox="0 0 24 24" role="img" aria-label="ikon Share"><path d="M12 15V3m0 0L8 7m4-4 4 4M7 10H5v11h14V10h-2"/></svg>. Kalau tak nampak, tekan <b>•••</b> dulu.</li>
+            <li>Tatal ke bawah dan pilih <b>Add to Home Screen</b>.</li>
+            <li>Tekan <b>Add</b>. Ikon <b>Kahwin A&amp;Z</b> akan muncul di Home Screen.</li>
+          </ol>
+        </div>
+        <div data-steps="android" hidden>
+          <button type="button" class="btn btn-primary" id="hs-install" hidden>Pasang sekarang</button>
+          <ol>
+            <li>Buka dashboard ini dalam <b>Chrome</b>.</li>
+            <li>Tekan menu <b>⋮</b> di penjuru atas kanan.</li>
+            <li>Pilih <b>Add to Home screen</b> atau <b>Install app</b>.</li>
+            <li>Tekan <b>Install</b> atau <b>Add</b>. Ikonnya akan muncul di Home Screen.</li>
+          </ol>
+        </div>
+        <div data-steps="mac" hidden>
+          <ol>
+            <li>Buka dashboard ini dalam <b>Safari</b>.</li>
+            <li>Di menu atas, pilih <b>File</b>, kemudian <b>Add to Dock</b>.</li>
+            <li>Tekan <b>Add</b>. Ikonnya akan muncul di Dock.</li>
+          </ol>
+        </div>
+        <div class="hs-info"><b>Makluman</b>
+          <ul><li>Data sama di semua peranti dan dikemas kini sendiri.</li>
+          <li>Titik hijau bermaksud perubahan sudah disimpan. Perlu ada internet.</li>
+          <li>Sesiapa yang ada link boleh mengubah data, jadi jangan kongsi dalam group.</li></ul></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline modal-cancel">Tutup</button></div>
+    </div>
+  </div>
+
   <input type="file" id="receipt-upload-input" accept="image/*,application/pdf" style="display:none;">
 
   <div id="print-root"></div>
@@ -385,9 +440,10 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Core Scripts -->
-  <script src="data/weddingData.js?v=7.2"></script>
-  <script src="data/tetamu.js?v=7.2"></script>
-  <script src="js/app.js?v=7.2"></script>
-  <script src="js/pelamin.js?v=7.2"></script>
+  <script src="data/weddingData.js?v=7.3"></script>
+  <script src="data/tetamu.js?v=7.3"></script>
+  <script src="js/app.js?v=7.3"></script>
+  <script src="js/pelamin.js?v=7.3"></script>
+  <script src="js/homescreen.js?v=7.3"></script>
 </body>
 </html>
