@@ -371,7 +371,7 @@
 
   function undoLastAction() {
     if (undoStack.length === 0) {
-      showToast('Tiada perubahan untuk di-undo.', 'info');
+      showToast('Tiada perubahan untuk dibuat asal.', 'info');
       return;
     }
 
