@@ -1,0 +1,148 @@
+/* Pelamin bergerak: bunga bergoyang, pengantin beralun dan berkelip.
+   Setiap <img data-sway> dilukis semula pada satu kanvas WebGL. Tanpa WebGL, atau bila pengguna
+   memilih kurang pergerakan, gambar biasa kekal dipaparkan. */
+(() => {
+  const hero = document.querySelector('.hero');
+  const canvas = document.getElementById('pelamin');
+  if (!hero || !canvas || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true });
+  if (!gl) return;
+
+  const VS = `
+    attribute vec2 p; varying vec2 uv;
+    uniform vec4 box; uniform vec2 view; uniform float t, kind, seed; uniform vec2 px;
+    vec2 turn(vec2 q, vec2 c, float a, float w){ vec2 d=(q-c)*px; float s=sin(a*w), k=cos(a*w); return c+vec2(d.x*k-d.y*s, d.x*s+d.y*k)/px; }
+    void main(){
+      uv = p; vec2 q = p; float h = 1.0 - p.y;
+      if (kind < 0.5) {                       /* bunga */
+        float g = sin(t*1.15+seed) + .45*sin(t*2.3+seed*1.7);
+        q.x += g * .030 * h*h + .006*sin(t*2.0 + p.y*14.0 + seed);
+        q.y += .005*sin(t*1.7 + p.x*11.0 + seed);
+      } else if (kind < 1.5) {                /* pengantin */
+        float groom = smoothstep(.50, .60, p.x);
+        float tilt = mix(sin(t*.95), sin(t*.80+1.9), groom);
+        vec2 neck = mix(vec2(.435,.215), vec2(.715,.150), groom);
+        float head = 1.0 - smoothstep(neck.y-.035, neck.y+.035, p.y);
+        q = turn(q, neck, radians(mix(2.6, 2.3, groom))*tilt, head);
+        q.x += (.011*sin(t*.8 + groom*.9)) * h*h;           /* badan beralun */
+        q.y -= .0035*sin(t*1.6 + groom*1.5) * smoothstep(.1,.75,h); /* nafas */
+        float veil = smoothstep(.30, .0, p.x) * smoothstep(.16,.5,p.y);
+        q.x += veil*(.030*sin(t*1.3 - p.y*7.0) + .012*sin(t*2.4 - p.y*13.0));
+      } else {                                /* bunga gantung */
+        float a = .035*sin(t*.9+seed);
+        q = turn(q, vec2(.5,.0), a, 1.0);
+        q.x += .006*sin(t*2.1 + p.y*12.0 + seed);
+      }
+      vec2 s = (box.xy + q*box.zw)/view;
+      gl_Position = vec4(s.x*2.0-1.0, 1.0-s.y*2.0, 0.0, 1.0);
+    }`;
+  const FS = `
+    precision highp float; varying vec2 uv; uniform sampler2D tex; uniform float kind, blinkA, blinkB; uniform vec2 px;
+    vec4 lid(vec4 c, vec2 e, vec2 r, float slope, float b, vec3 skin){
+      vec2 d = uv*px - e; d.y -= d.x*slope; vec2 n = d/r; float in_ = 1.0 - smoothstep(.82,1.05,length(n));
+      float edge = -1.05 + 1.65*b + .30*b*(1.0-n.x*n.x);
+      float cover = in_ * (1.0 - smoothstep(edge-.06, edge+.06, n.y)) * step(.02,b);
+      c.rgb = mix(c.rgb, skin, cover);
+      float line = in_ * (1.0 - smoothstep(.10,.24,abs(n.y-edge))) * step(.02,b);
+      c.rgb = mix(c.rgb, vec3(.20,.12,.13), line);
+      return c;
+    }
+    void main(){
+      vec4 c = texture2D(tex, uv);
+      if (kind > .5 && kind < 1.5) {
+        c = lid(c, vec2(229.,159.), vec2(12.5,10.), .05, blinkA, vec3(.992,.886,.824));
+        c = lid(c, vec2(268.5,165.5), vec2(10.5,9.5), .10, blinkA, vec3(.992,.886,.824));
+        c = lid(c, vec2(370.5,83.5), vec2(11.,6.8), -.15, blinkB, vec3(.988,.840,.722));
+        c = lid(c, vec2(411.,75.5), vec2(11.,6.5), -.05, blinkB, vec3(.988,.840,.722));
+      }
+      gl_FragColor = c;
+    }`;
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+  const pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { console.warn(gl.getProgramInfoLog(pr)); return; }
+  gl.useProgram(pr);
+  const U = {};
+  ['box', 'view', 't', 'kind', 'seed', 'px', 'blinkA', 'blinkB'].forEach(n => { U[n] = gl.getUniformLocation(pr, n); });
+
+  const NX = 28, NY = 56, v = [];
+  for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
+    const a = x / NX, b = y / NY, c = (x + 1) / NX, d = (y + 1) / NY;
+    v.push(a, b, c, b, a, d, a, d, c, b, c, d);
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(pr, 'p');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+
+  const KIND = { bunga: 0, orang: 1, gantung: 2 };
+  const imgs = [...hero.querySelectorAll('img[data-sway]')];
+  const cache = new Map();
+  let items = [], W = 0, H = 0, raf = 0, last = 0, visible = true;
+
+  function texture(img) {
+    if (cache.has(img.src)) return cache.get(img.src);
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]].forEach(a => gl.texParameteri(gl.TEXTURE_2D, a[0], a[1]));
+    cache.set(img.src, t);
+    return t;
+  }
+  function layout() {
+    W = hero.clientWidth; H = hero.clientHeight;
+    if (!W || !H) return;
+    const k = Math.min(2, devicePixelRatio || 1);
+    canvas.width = W * k; canvas.height = H * k;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    const o = hero.getBoundingClientRect();
+    items = imgs.map((img, i) => {
+      const r = img.getBoundingClientRect();
+      return { t: texture(img), kind: KIND[img.dataset.sway], seed: i * 1.9, flip: img.classList.contains('flip'), x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height, px: [img.naturalWidth, img.naturalHeight] };
+    });
+  }
+  // Kelipan pantas setiap beberapa saat
+  const blink = (t, every, at) => { const d = Math.abs(((t + at) % every) - .11); return Math.max(0, 1 - Math.max(0, d - .03) / .09); };
+  function draw(t) {
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(U.view, W, H);
+    gl.uniform1f(U.t, t);
+    gl.uniform1f(U.blinkA, blink(t, 3.7, 1.4));
+    gl.uniform1f(U.blinkB, blink(t, 4.6, .5));
+    items.forEach(m => {
+      gl.bindTexture(gl.TEXTURE_2D, m.t);
+      m.flip ? gl.uniform4f(U.box, m.x + m.w, m.y, -m.w, m.h) : gl.uniform4f(U.box, m.x, m.y, m.w, m.h);
+      gl.uniform2f(U.px, m.px[0], m.px[1]);
+      gl.uniform1f(U.kind, m.kind);
+      gl.uniform1f(U.seed, m.seed);
+      gl.drawArrays(gl.TRIANGLES, 0, NX * NY * 6);
+    });
+  }
+  function loop(now) {
+    raf = 0;
+    if (!visible || document.hidden || !hero.offsetParent) return;
+    if (hero.clientWidth !== W || hero.clientHeight !== H) layout();
+    if (now - last > 30) { last = now; draw(now / 1000); }
+    raf = requestAnimationFrame(loop);
+  }
+  const wake = () => { if (!raf) raf = requestAnimationFrame(loop); };
+
+  Promise.all(imgs.map(i => i.decode())).then(() => {
+    layout();
+    draw(0);
+    hero.classList.add('hidup');
+    new IntersectionObserver(e => { visible = e[0].isIntersecting; if (visible) wake(); }).observe(hero);
+    document.addEventListener('visibilitychange', wake);
+    new ResizeObserver(() => { if (hero.clientWidth) { layout(); wake(); } }).observe(hero);
+    canvas.addEventListener('webglcontextlost', () => hero.classList.remove('hidup'));
+    window.__pelamin = { draw, layout };
+    wake();
+  }).catch(e => console.warn('Pelamin statik:', e));
+})();

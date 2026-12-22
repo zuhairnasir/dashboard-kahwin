@@ -7,7 +7,7 @@
   <meta name="description" content="Belanja, bayaran dan senarai tetamu perkahwinan Aisyah &amp; Zuhair.">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Yeseva+One&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=5.0">
+  <link rel="stylesheet" href="css/style.css?v=5.1">
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body data-view="expenses">
@@ -40,18 +40,24 @@
   </header>
 
   <section class="hero" aria-label="Majlis seterusnya">
-    <svg class="drape" viewBox="0 0 1200 150" preserveAspectRatio="none" aria-hidden="true">
-      <path class="d1" d="M0 0H1200V34C1100 118 960 128 860 40 760 140 440 140 340 40 240 128 100 118 0 34Z"/>
-      <path class="d2" d="M20 0C80 84 270 92 340 0M70 0C130 50 230 54 290 0M360 0C450 104 750 104 840 0M430 0C520 62 680 62 770 0M860 0C930 92 1120 84 1180 0M910 0C970 54 1070 50 1130 0"/>
-    </svg>
+    <div class="alun" aria-hidden="true"></div>
+    <div class="kelopak" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="wrap">
       <div class="hero-text">
         <h1>Aisyah &amp; Zuhair</h1>
         <p id="hero-count"></p>
         <p id="hero-info"></p>
       </div>
-      <img src="assets/pengantin.webp" width="557" height="1014" alt="Ilustrasi Aisyah bertudung dusty pink dan Zuhair berbaju Melayu putih dengan songket mauve">
+      <div class="duo">
+        <img class="b-atas" data-sway="gantung" src="assets/bunga-atas.webp" alt="">
+        <img class="b-kiri" data-sway="bunga" src="assets/bunga-tinggi.webp" alt="">
+        <img class="b-kanan flip" data-sway="bunga" src="assets/bunga-tinggi.webp" alt="">
+        <img class="orang" data-sway="orang" src="assets/pengantin.webp" width="557" height="1014" alt="Ilustrasi Aisyah bertudung dusty pink dan Zuhair berbaju Melayu putih dengan songket mauve di hadapan pelamin">
+      </div>
     </div>
+    <canvas id="pelamin" aria-hidden="true"></canvas>
+    <div class="b-bawah belakang" aria-hidden="true"></div>
+    <div class="b-bawah" aria-hidden="true"></div>
   </section>
 
   <main class="wrap">
@@ -449,7 +455,8 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Core Scripts -->
-  <script src="data/weddingData.js?v=5.0"></script>
-  <script src="js/app.js?v=5.0"></script>
+  <script src="data/weddingData.js?v=5.1"></script>
+  <script src="js/app.js?v=5.1"></script>
+  <script src="js/pelamin.js?v=5.1"></script>
 </body>
 </html>
