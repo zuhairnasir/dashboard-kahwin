@@ -7,7 +7,7 @@
   <meta name="description" content="Belanja, bayaran dan senarai tetamu perkahwinan Aisyah &amp; Zuhair.">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Yeseva+One&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=7.0">
+  <link rel="stylesheet" href="css/style.css?v=7.1">
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body data-view="expenses">
@@ -70,6 +70,10 @@
 
     <div class="tab-pane" id="tab-pane-guests">
       <h1 class="page-title">Senarai tetamu</h1>
+      <div class="guest-tabs" id="guest-tabs" role="group" aria-label="Pilih senarai jemputan">
+        <button type="button" data-side="Perempuan"><b>💍 Nikah + Sanding</b><span>Jemputan belah perempuan</span><small></small></button>
+        <button type="button" data-side="Lelaki"><b>🏛️ Bertandang</b><span>Jemputan belah lelaki</span><small></small></button>
+      </div>
       <dl class="guest-sum">
         <div><dt>💌 Jemputan</dt><dd id="gst-kpi-total">0</dd></div>
         <div><dt>👥 Anggaran pax</dt><dd id="gst-kpi-pax">0</dd></div>
@@ -79,11 +83,6 @@
       </dl>
       <div class="tools">
         <label class="search"><span class="vh">Cari tetamu</span><input type="search" id="guest-search-input" placeholder="Cari nama atau kumpulan"></label>
-          <select aria-label="Tapisan tetamu" id="guest-side-filter">
-            <option value="all">Semua Pihak Majlis</option>
-            <option value="Lelaki">Majlis Lelaki</option>
-            <option value="Perempuan">Majlis Perempuan</option>
-          </select>
 
           <select aria-label="Tapisan tetamu" id="guest-kad-filter">
             <option value="all">Semua Kad Jemputan</option>
@@ -258,8 +257,8 @@
             <div class="form-group">
               <label class="form-label" for="modal-gst-side">Majlis Pihak *</label>
               <select class="form-control" id="modal-gst-side" required>
-                <option value="Lelaki">Majlis Lelaki (Bertandang / Nikah)</option>
-                <option value="Perempuan">Majlis Perempuan (Nikah + Sanding)</option>
+                <option value="Lelaki">Bertandang (belah lelaki)</option>
+                <option value="Perempuan">Nikah + Sanding (belah perempuan)</option>
               </select>
             </div>
           </div>
@@ -392,8 +391,9 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Core Scripts -->
-  <script src="data/weddingData.js?v=7.0"></script>
-  <script src="js/app.js?v=7.0"></script>
-  <script src="js/pelamin.js?v=7.0"></script>
+  <script src="data/weddingData.js?v=7.1"></script>
+  <script src="data/tetamu.js?v=7.1"></script>
+  <script src="js/app.js?v=7.1"></script>
+  <script src="js/pelamin.js?v=7.1"></script>
 </body>
 </html>

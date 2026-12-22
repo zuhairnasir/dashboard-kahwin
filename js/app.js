@@ -37,6 +37,32 @@
     return data;
   }
 
+  // Masukkan senarai jemputan daripada Excel sekali sahaja. Status kad, kehadiran dan catatan yang
+  // sudah diisi dikekalkan, begitu juga tetamu yang ditambah sendiri dalam dashboard.
+  function applyGuestList(data) {
+    if (!data || !Array.isArray(data.guests) || typeof SENARAI_TETAMU === 'undefined' || data.senaraiTetamu === SENARAI_TETAMU.versi) return false;
+    const norm = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const pool = new Map(data.guests.map(g => [g.id, g]));
+    const claim = test => { for (const [id, g] of pool) if (test(g)) { pool.delete(id); return g; } return null; };
+    const rows = SENARAI_TETAMU.tetamu;
+    const found = rows.map(r => claim(g => g.id === r.id && [norm(r.nama), norm(r.asal)].includes(norm(g.nama))));
+    rows.forEach((r, i) => { if (!found[i]) found[i] = claim(g => g.side === r.side && norm(g.nama) === norm(r.nama)); });
+    const used = new Set([...pool.keys(), ...found.filter(Boolean).map(g => g.id)]);
+    const list = rows.map((r, i) => {
+      const g = found[i];
+      const core = { side: r.side, nama: r.nama, pax: r.pax, group: r.group };
+      if (g) return { ...g, ...core };
+      const id = used.has(r.id) ? r.id + 'x' : r.id;
+      return { id, ...core, kad: 'Belum Hantar', attendance: 'Belum Pasti', notes: '' };
+    });
+    const untouched = g => !norm(g.notes) && (g.attendance || 'Belum Pasti') === 'Belum Pasti' && !norm(g.kad).includes('sudah');
+    const drop = new Set(SENARAI_TETAMU.buang.map(b => b.id + '|' + norm(b.nama)));
+    pool.forEach(g => { if (!(drop.has(g.id + '|' + norm(g.nama)) && untouched(g)) && !/^jemputan (ayah|ibu)$/.test(norm(g.nama))) list.push(g); });
+    data.guests = list;
+    data.senaraiTetamu = SENARAI_TETAMU.versi;
+    return true;
+  }
+
   let appData = loadInitialData();
   let currentTab = 'all'; // 'all', 'tunang', 'nikah', 'bertandang', 'guests', 'receipts', 'charts'
 
@@ -65,7 +91,7 @@
 
   const guestFilters = {
     search: '',
-    side: 'all',
+    side: 'Perempuan',
     kad: 'all',
     attendance: 'all'
   };
@@ -285,7 +311,11 @@
       data.expenses = deduplicateExpenses(data.expenses);
     }
 
-    return syncEvents(data);
+    syncEvents(data);
+    if (applyGuestList(data)) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+    }
+    return data;
   }
 
   function saveData() {
@@ -1754,7 +1784,17 @@
 
   // --- Guests Table Rendering ---
   function renderGuestTable() {
-    const stats = calculateMasterStats();
+    const inTab = appData.guests.filter(g => guestFilters.side === 'all' || g.side === guestFilters.side);
+    const pax = list => list.reduce((n, g) => n + (Number(g.pax) || 0), 0);
+    const by = a => pax(inTab.filter(g => a.includes(g.attendance || 'Belum Pasti')));
+    const stats = { totalGuests: inTab.length, totalPax: pax(inTab), confirmedPax: by(['Akan Hadir', 'Hadir']), declinedPax: by(['Tidak Hadir']), pendingPax: by(['Belum Pasti']) };
+    document.querySelectorAll('#guest-tabs button').forEach(b => {
+      const list = appData.guests.filter(g => g.side === b.dataset.side);
+      const on = b.dataset.side === guestFilters.side;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+      b.querySelector('small').textContent = `${list.length} jemputan, ${pax(list)} pax`;
+    });
 
     const elGstTotal = document.getElementById('gst-kpi-total');
     const elGstPax = document.getElementById('gst-kpi-pax');
@@ -1798,7 +1838,7 @@
     if (!tbody) return;
 
     const guestCountEl = document.getElementById('guest-filtered-count');
-    if (guestCountEl) guestCountEl.textContent = `Menunjukkan ${filtered.length} daripada ${appData.guests.length} jemputan`;
+    if (guestCountEl) guestCountEl.textContent = `Menunjukkan ${filtered.length} daripada ${inTab.length} jemputan`;
 
     if (filtered.length === 0) {
       tbody.innerHTML = `
@@ -1818,7 +1858,7 @@
           <td class="g-no">${idx + 1}</td>
           <td class="t-name"><b>${escapeHtml(g.nama)}</b><small>${escapeHtml(g.group || 'Keluarga / Sahabat')}</small>${g.notes ? `<small class="note">📝 ${escapeHtml(g.notes)}</small>` : ''}</td>
           <td class="g-pax">${escapeHtml(g.pax)}<span> pax</span></td>
-          <td class="g-side">${g.side === 'Lelaki' ? '🤵 Lelaki' : '👰 Perempuan'}</td>
+          <td class="g-side">${g.side === 'Lelaki' ? '🏛️ Bertandang' : '💍 Nikah + Sanding'}</td>
           <td class="g-kad"><button type="button" class="kad ${sent ? 'sent' : ''}" aria-pressed="${sent}" onclick="window.dashboardApp.quickToggleKad('${g.id}')">${sent ? '💌 Sudah hantar' : '⏳ Belum hantar'}</button></td>
           <td class="g-att"><select aria-label="Kehadiran ${escapeHtml(g.nama)}" class="rsvp-select ${cls}" onchange="window.dashboardApp.updateGuestAttendance('${g.id}', this.value)">
             ${opt('Belum Pasti', '❓ Belum pasti')}${opt('Akan Hadir', '✅ Sah hadir')}${opt('Tidak Hadir', '❌ Tidak hadir')}${opt('Hadir', '🎉 Hadir hari majlis')}</select></td>
@@ -2260,7 +2300,7 @@
 
     document.getElementById('modal-gst-nama').value = '';
     document.getElementById('modal-gst-pax').value = '1';
-    document.getElementById('modal-gst-side').value = 'Lelaki';
+    document.getElementById('modal-gst-side').value = guestFilters.side;
     document.getElementById('modal-gst-group').value = 'Keluarga / Sahabat';
     document.getElementById('modal-gst-kad').value = 'Belum Hantar';
     document.getElementById('modal-gst-attendance').value = 'Belum Pasti';
@@ -2842,6 +2882,7 @@
       for (let i = 0; i < 6; i++) {
         const got = await readRoom();
         if (syncBlocked()) { missed = true; return; }
+        if (syncMeta && applyGuestList(appData)) { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); renderPending = true; flushRender(); }
         const mine = forCloud(appData);
         if (!got) {
           if (!canSeed()) { state = 'wait'; break; }
@@ -2856,6 +2897,7 @@
             applyRemote(got.data);
           }
           saveSyncMeta({ base: got.data, rev: got.rev });
+          if (typeof SENARAI_TETAMU !== 'undefined' && got.data.senaraiTetamu !== SENARAI_TETAMU.versi) syncAgain = true;
           break;
         }
         const merged = mergeData(syncMeta.base, mine, got.data, 'local');
@@ -3045,13 +3087,10 @@
       });
     }
 
-    const gstSide = document.getElementById('guest-side-filter');
-    if (gstSide) {
-      gstSide.addEventListener('change', (e) => {
-        guestFilters.side = e.target.value;
-        renderGuestTable();
-      });
-    }
+    document.querySelectorAll('#guest-tabs button').forEach(b => b.addEventListener('click', () => {
+      guestFilters.side = b.dataset.side;
+      renderGuestTable();
+    }));
 
     const gstKad = document.getElementById('guest-kad-filter');
     if (gstKad) {
