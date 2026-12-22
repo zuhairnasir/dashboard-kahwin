@@ -7,7 +7,7 @@
   <meta name="description" content="Belanja, bayaran dan senarai tetamu perkahwinan Aisyah &amp; Zuhair.">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Yeseva+One&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=4.1">
+  <link rel="stylesheet" href="css/style.css?v=4.2">
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body data-view="expenses">
@@ -140,8 +140,8 @@
               <label class="form-label" for="modal-exp-phase">Fasa Majlis *</label>
               <select class="form-control" id="modal-exp-phase" required onchange="window.dashboardApp.handleModalPhaseChange(this.value)">
                 <option value="tunang">Pertunangan (5 Sept 2026)</option>
-                <option value="nikah">Akad Nikah (27 Mac 2027)</option>
-                <option value="bertandang">Bertandang Belah Lelaki (30 Mei 2027)</option>
+                <option value="nikah">Nikah + Sanding (28 Mac 2027)</option>
+                <option value="bertandang">Bertandang (4 April 2027)</option>
               </select>
             </div>
 
@@ -253,7 +253,7 @@
               <label class="form-label" for="modal-gst-side">Majlis Pihak *</label>
               <select class="form-control" id="modal-gst-side" required>
                 <option value="Lelaki">Majlis Lelaki (Bertandang / Nikah)</option>
-                <option value="Perempuan">Majlis Perempuan (Akad Nikah)</option>
+                <option value="Perempuan">Majlis Perempuan (Nikah + Sanding)</option>
               </select>
             </div>
           </div>
@@ -466,7 +466,7 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Core Scripts -->
-  <script src="data/weddingData.js?v=4.1"></script>
-  <script src="js/app.js?v=4.1"></script>
+  <script src="data/weddingData.js?v=4.2"></script>
+  <script src="js/app.js?v=4.2"></script>
 </body>
 </html>

@@ -14,6 +14,29 @@
   const DB_VERSION = 1;
   const STORE_NAME = 'receipts';
 
+  // Butiran majlis: tukar nama, tarikh dan lokasi di sini sahaja
+  const EVENTS = [
+    { id: 'tunang', title: 'Pertunangan', iso: '2026-09-05', date: '5 September 2026', venue: 'Teluk Panglima Garang' },
+    { id: 'nikah', title: 'Nikah + Sanding', iso: '2027-03-28', date: '28 Mac 2027', venue: 'Teluk Panglima Garang' },
+    { id: 'bertandang', title: 'Bertandang', iso: '2027-04-04', date: '4 April 2027', venue: 'Fatimah Grand Hall' }
+  ];
+
+  // Selaraskan data yang sudah disimpan dengan butiran majlis di atas
+  function syncEvents(data) {
+    if (!data) return data;
+    (data.phases || []).forEach(p => {
+      const e = EVENTS.find(x => x.id === p.id);
+      if (!e) return;
+      Object.assign(p, { title: e.title, eventDate: e.iso, dateDisplay: e.date, venue: e.venue });
+      delete p.time; delete p.timeDisplay; delete p.pax;
+    });
+    (data.expenses || []).forEach(i => {
+      const e = EVENTS.find(x => x.id === i.phase);
+      if (e) i.phaseTitle = e.title;
+    });
+    return data;
+  }
+
   let appData = loadInitialData();
   let currentTab = 'all'; // 'all', 'tunang', 'nikah', 'bertandang', 'guests', 'receipts', 'charts'
 
@@ -203,7 +226,7 @@
 
           if (isNikahDoc) {
             item.phase = 'nikah';
-            item.phaseTitle = 'Akad Nikah';
+            item.phaseTitle = 'Nikah + Sanding';
             if (desc.includes('Wang Hantaran') || desc.includes('Gelang Kahwin')) {
               item.groupTitle = '📜 Upacara Akad & Mas Kahwin';
               item.groupKey = 'akad-nikah';
@@ -236,7 +259,7 @@
       data.expenses.forEach(item => {
         if (item.phase === 'sanding') {
           item.phase = 'nikah';
-          item.phaseTitle = 'Akad Nikah';
+          item.phaseTitle = 'Nikah + Sanding';
           if (!item.notes && nikahItems.some(n => n.description === item.description && n.groupTitle === item.groupTitle)) {
             item.notes = 'Untuk Majlis Sanding';
           }
@@ -251,24 +274,7 @@
       }
     }
 
-    if (data && Array.isArray(data.phases)) {
-      data.phases = data.phases.filter(p => p.id !== 'sanding');
-      const nikahPhase = data.phases.find(p => p.id === 'nikah');
-      if (nikahPhase) {
-        nikahPhase.theme = 'Putih';
-        nikahPhase.venue = 'Teluk Panglima Garang';
-        nikahPhase.time = '5:00 Petang';
-        nikahPhase.timeDisplay = '5:00 Petang';
-      }
-      const bertandangPhase = data.phases.find(p => p.id === 'bertandang');
-      if (bertandangPhase) {
-        bertandangPhase.theme = 'Champagne';
-        bertandangPhase.venue = 'Fatimah Grand Hall (500 pax)';
-        bertandangPhase.time = '12:00 Tengah Hari';
-        bertandangPhase.timeDisplay = '12:00 Tengah Hari';
-        bertandangPhase.pax = 500;
-      }
-    }
+    if (data && Array.isArray(data.phases)) data.phases = data.phases.filter(p => p.id !== 'sanding');
 
     if (data && Array.isArray(data.expenses)) {
       data.expenses.forEach(item => {
@@ -279,7 +285,7 @@
       data.expenses = deduplicateExpenses(data.expenses);
     }
 
-    return data;
+    return syncEvents(data);
   }
 
   function saveData() {
@@ -729,11 +735,6 @@
     return (Number(v) || 0).toLocaleString('ms-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
-  const EVENTS = [
-    { id: 'tunang', title: 'Pertunangan', iso: '2026-09-05', date: '5 September 2026', time: '', venue: 'Kediaman pengantin perempuan', theme: 'Soft pink' },
-    { id: 'nikah', title: 'Akad Nikah', iso: '2027-03-27', date: '27 Mac 2027', time: '5:00 petang', venue: 'Teluk Panglima Garang', theme: 'Putih dan dusty pink' },
-    { id: 'bertandang', title: 'Bertandang', iso: '2027-05-30', date: '30 Mei 2027', time: '12:00 tengah hari', venue: 'Fatimah Grand Hall, 500 pax', theme: 'Champagne' }
-  ];
 
   function daysUntil(iso) {
     const [y, m, d] = iso.split('-').map(Number);
@@ -749,7 +750,7 @@
       if (next) {
         const d = daysUntil(next.iso);
         count.textContent = d === 0 ? `Hari ini ${next.title}` : `${d} hari lagi ke ${next.title}`;
-        info.textContent = [next.date, next.time, next.venue].filter(Boolean).join(', ');
+        info.replaceChildren(next.date + ', ', Object.assign(document.createElement('span'), { textContent: next.venue }));
       } else {
         count.textContent = 'Selamat pengantin baru';
         info.textContent = 'Semua majlis sudah selesai.';
@@ -779,13 +780,13 @@
       return `<button type="button" class="event ${currentTab === id ? 'on' : ''}" aria-pressed="${currentTab === id}" onclick="window.dashboardApp.switchTab('${id}')">
         <b>${title}</b>
         <span>${line1}</span>
-        <span>${line2}</span>
+        ${line2 ? `<span>${line2}</span>` : ''}
         <i class="track"><i style="width:${p}%"></i></i>
         <small>${p}% dibayar, ${done}/${items.length} item siap</small>
       </button>`;
     };
-    grid.innerHTML = card('all', '📋 Semua majlis', '3 majlis', '2026 hingga 2027', appData.expenses) +
-      EVENTS.map(e => card(e.id, PHASE_ICON[e.id] + ' ' + e.title, e.date + (e.time ? ', ' + e.time : ''), e.venue, appData.expenses.filter(x => x.phase === e.id))).join('');
+    grid.innerHTML = card('all', '📋 Semua majlis', '3 majlis', '', appData.expenses) +
+      EVENTS.map(e => card(e.id, PHASE_ICON[e.id] + ' ' + e.title, e.date, e.venue, appData.expenses.filter(x => x.phase === e.id))).join('');
   }
 
   // Alias untuk serasi dengan panggilan renderMilestones
@@ -909,8 +910,8 @@
     let phaseTitleText = 'Semua Fasa Majlis';
     if (!isAll) {
       if (activePhaseId === 'tunang') phaseTitleText = 'Pertunangan';
-      else if (activePhaseId === 'nikah') phaseTitleText = 'Akad Nikah';
-      else if (activePhaseId === 'bertandang') phaseTitleText = 'Bertandang Lelaki';
+      else if (activePhaseId === 'nikah') phaseTitleText = 'Nikah + Sanding';
+      else if (activePhaseId === 'bertandang') phaseTitleText = 'Bertandang';
       else {
         const foundPhase = appData.phases ? appData.phases.find(p => p.id === activePhaseId) : null;
         if (foundPhase && foundPhase.title) phaseTitleText = foundPhase.title;
@@ -2585,7 +2586,7 @@
         const imported = JSON.parse(event.target.result);
         if (imported.expenses && imported.guests) {
           pushHistoryState('Import data sandaran');
-          appData = imported;
+          appData = syncEvents(imported);
           saveData();
           syncReceiptFlags();
           showToast('Data sandaran berjaya dimuat naik & dipulihkan! ✨', 'success', true);
@@ -2602,7 +2603,7 @@
   function resetToDefault() {
     if (confirm('Adakah anda pasti ingin memulihkan semua data kembali ke data asal daripada fail Excel? Sebarang pertambahan data baru yang belum dibackup akan dipadam.')) {
       pushHistoryState('Pulihkan ke data asal');
-      appData = JSON.parse(JSON.stringify(INITIAL_WEDDING_DATA));
+      appData = syncEvents(JSON.parse(JSON.stringify(INITIAL_WEDDING_DATA)));
       saveData();
       syncReceiptFlags();
       showToast('Data telah berjaya dipulihkan kepada data asal Excel! 🔄', 'success', true);
@@ -2882,7 +2883,7 @@
       if (file && file.content) {
         const parsed = JSON.parse(file.content);
         if (parsed && Array.isArray(parsed.expenses)) {
-          appData = parsed;
+          appData = syncEvents(parsed);
           try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
           } catch (e) {}

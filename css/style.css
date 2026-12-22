@@ -162,7 +162,7 @@ span.grip { cursor: default; }
 .items .t-grip { width: 48px; padding: 0 0 0 4px; } .items .t-tick { width: 52px; text-align: center; padding-inline: 4px; }
 .t-name b { display: block; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; line-height: 1.35; } .t-name small { display: block; } .note { color: var(--muted); }
 .is-paid .t-name b { color: var(--muted); }
-.t-phase { width: 134px; } .t-party { width: 126px; white-space: nowrap; } .t-bud, .t-cost { width: 108px; } td.t-cost { font-weight: 700; } td.t-bud { color: var(--muted); } td.over { color: #a3263f; } td.est { font-weight: 500; color: var(--muted); } .t-cost small { display: block; font-weight: 400; line-height: 1.2; }
+.t-phase { width: 156px; white-space: nowrap; } .t-party { width: 126px; white-space: nowrap; } .t-bud, .t-cost { width: 108px; } td.t-cost { font-weight: 700; } td.t-bud { color: var(--muted); } td.over { color: #a3263f; } td.est { font-weight: 500; color: var(--muted); } .t-cost small { display: block; font-weight: 400; line-height: 1.2; }
 .t-stat { width: 146px; } .t-stat small { display: block; padding-inline-start: 10px; } .items .t-act { width: 96px; white-space: nowrap; text-align: end; } .t-act .more { display: inline-block; vertical-align: middle; }
 .stat { width: 100%; min-height: 38px; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-size: 15px; font-weight: 500; cursor: pointer; }
 .stat.paid { background: var(--leaf-soft); border-color: #c6d9c1; color: #3c5a3a; } .stat.dep { background: #f2ecf8; border-color: #d9cbe8; color: #5a3f78; }
@@ -221,7 +221,7 @@ span.grip { cursor: default; }
 }
 @media (max-width: 560px) {
   .wrap { padding: 0 16px; }
-  .hero .wrap { grid-template-columns: 1fr 150px; height: 310px; } .hero img { width: 200px; margin: 52px 0 0 -40px; max-width: none; } .drape { height: 74px; } .hero-text { padding-bottom: 24px; } .hero h1 { font-size: 34px; } #hero-count { font-size: 18px; } #hero-info { font-size: 15px; }
+  .hero .wrap { grid-template-columns: 1fr 150px; height: 310px; } .hero img { width: 200px; margin: 52px 0 0 -40px; max-width: none; } .drape { height: 74px; } .hero-text { padding-bottom: 24px; } .hero h1 { font-size: 34px; } #hero-count { font-size: 18px; } #hero-info { font-size: 15px; } #hero-info span { display: block; }
   .event { padding: 12px; font-size: 14px; } .event b { font-size: 16px; }
   .money dl { grid-template-columns: 1fr 1fr; } .tools select { flex: 1 1 40%; max-width: none; } .tools .btn { flex: 1 0 100%; }
   .form-row { grid-template-columns: 1fr; gap: 0; } .list-head .sp { flex-basis: 100%; height: 0; } .guest-sum div { padding: 0 10px; } .guest-sum dt { font-size: 14px; } .guest-sum dd { font-size: 25px; }
