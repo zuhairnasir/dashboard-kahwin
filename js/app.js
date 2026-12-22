@@ -18,6 +18,7 @@
   let currentTab = 'all'; // 'all', 'tunang', 'nikah', 'bertandang', 'guests', 'receipts', 'charts'
 
   // View & Filter states
+  let expenseSort = 'manual'; // 'manual' (susunan sendiri), 'baki', 'kos', 'nama'
   let viewMode = 'grouped'; // 'grouped' (Kad Kelompok Kategori) atau 'table' (Jadual Penuh)
   let activePihakFilter = 'all'; // 'all', 'Lelaki', 'Perempuan', 'Kongsi'
   let activeCategoryFilter = 'all'; // 'all' atau nama kategori kumpulan spesifik
@@ -52,9 +53,6 @@
   let pendingReceiptExpenseId = null;
   let activeViewingReceiptId = null;
 
-  // Drag and drop state
-  let draggedItemId = null;
-  let draggedGroupTitle = null;
 
   // Chart instances
   let charts = {};
@@ -513,6 +511,9 @@
     const targetPhase = (phase && PHASE_DEFAULT_GROUPS[phase]) ? phase : 'all';
     const list = PHASE_DEFAULT_GROUPS[targetPhase] || PHASE_DEFAULT_GROUPS.all;
 
+    const own = appData.groupOrder && appData.groupOrder[targetPhase];
+    if (own && own.includes(groupTitle)) return own.indexOf(groupTitle);
+
     const norm = groupTitle.trim().toLowerCase();
     const idx = list.findIndex(item => {
       const itemNorm = item.trim().toLowerCase();
@@ -575,17 +576,16 @@
 
     const toast = document.createElement('div');
     toast.className = 'toast';
-    let icon = '✨';
-    if (type === 'success') icon = '✅';
-    if (type === 'error') icon = '⚠️';
-    if (type === 'info') icon = '💡';
+    toast.classList.add('toast-' + type);
+    toast.setAttribute('role', 'status');
+    message = String(message).replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').trim();
 
     let undoBtnHtml = '';
     if (allowUndo && undoStack.length > 0) {
-      undoBtnHtml = `<button type="button" class="toast-undo-btn" onclick="event.stopPropagation(); window.dashboardApp.undoLastAction(); this.closest('.toast').remove();">↩️ Undo</button>`;
+      undoBtnHtml = `<button type="button" class="toast-undo-btn" onclick="event.stopPropagation(); window.dashboardApp.undoLastAction(); this.closest('.toast').remove();">Buat asal</button>`;
     }
 
-    toast.innerHTML = `<div style="display:flex; align-items:center; gap:8px;"><span>${icon}</span> <span>${message}</span></div> ${undoBtnHtml}`;
+    toast.innerHTML = `<div style="display:flex; align-items:center; gap:8px;"><span>${message}</span></div> ${undoBtnHtml}`;
     container.appendChild(toast);
 
     setTimeout(() => {
@@ -660,8 +660,9 @@
       }
     });
 
-    const balanceToPay = Math.max(0, totalActual - totalPaid);
-    const paidPercentage = totalActual > 0 ? Math.min(100, Math.round((totalPaid / totalActual) * 100)) : 0;
+    const balanceToPay = unpaidLelaki + unpaidPerempuan + unpaidKongsi;
+    const totalCost = totalPaid + balanceToPay;
+    const paidPercentage = totalCost > 0 ? Math.min(100, Math.round((totalPaid / totalCost) * 100)) : 0;
     const itemsPercentage = appData.expenses.length > 0 ? Math.round((completedItems / appData.expenses.length) * 100) : 0;
 
     // Guests calculations
@@ -687,6 +688,7 @@
       totalBudget,
       totalActual,
       totalPaid,
+      totalCost,
       balanceToPay,
       paidPercentage,
       itemsPercentage,
@@ -706,105 +708,84 @@
     };
   }
 
+  // Buang emoji di hadapan tajuk untuk paparan sahaja (data asal tidak diubah)
+  function cleanTitle(t) {
+    return String(t || '').replace(/^[^\p{L}\p{N}]+/u, '').trim();
+  }
+
+  // Emoji bahagian, diambil daripada tajuk asal
+  function groupIcon(t) {
+    if (String(t).includes('Upacara Akad')) return '💍';
+    const m = String(t || '').match(/^\p{Extended_Pictographic}\uFE0F?/u);
+    return m ? m[0] : '📌';
+  }
+  const PARTY = {
+    Lelaki: { icon: '🤵', label: 'Lelaki', cls: 'c-l' },
+    Perempuan: { icon: '👰', label: 'Perempuan', cls: 'c-p' },
+    Kongsi: { icon: '🤝', label: 'Bersama', cls: 'c-k' }
+  };
+  const PHASE_ICON = { tunang: '🌸', nikah: '💍', bertandang: '🏛️' };
+  function formatNum(v) {
+    return (Number(v) || 0).toLocaleString('ms-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  const EVENTS = [
+    { id: 'tunang', title: 'Pertunangan', iso: '2026-09-05', date: '5 September 2026', time: '', venue: 'Kediaman pengantin perempuan', theme: 'Soft pink' },
+    { id: 'nikah', title: 'Akad Nikah', iso: '2027-03-27', date: '27 Mac 2027', time: '5:00 petang', venue: 'Teluk Panglima Garang', theme: 'Putih dan dusty pink' },
+    { id: 'bertandang', title: 'Bertandang', iso: '2027-05-30', date: '30 Mei 2027', time: '12:00 tengah hari', venue: 'Fatimah Grand Hall, 500 pax', theme: 'Champagne' }
+  ];
+
+  function daysUntil(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    const now = new Date();
+    return Math.round((new Date(y, m - 1, d) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+  }
+
   function renderMasterKPI() {
-    const stats = calculateMasterStats();
+    const next = EVENTS.find(e => daysUntil(e.iso) >= 0);
+    const count = document.getElementById('hero-count');
+    const info = document.getElementById('hero-info');
+    if (count && info) {
+      if (next) {
+        const d = daysUntil(next.iso);
+        count.textContent = d === 0 ? `Hari ini ${next.title}` : `${d} hari lagi ke ${next.title}`;
+        info.textContent = [next.date, next.time, next.venue].filter(Boolean).join(', ');
+      } else {
+        count.textContent = 'Selamat pengantin baru';
+        info.textContent = 'Semua majlis sudah selesai.';
+      }
+    }
+    const badge = document.getElementById('tab-guest-badge');
+    if (badge) badge.textContent = appData.guests.length;
+  }
 
-    const elBudget = document.getElementById('kpi-total-budget');
-    const elActual = document.getElementById('kpi-total-actual');
-    const elPaid = document.getElementById('kpi-total-paid');
-    const elBalance = document.getElementById('kpi-total-balance');
-    const elUnpaidLelaki = document.getElementById('kpi-unpaid-lelaki');
-    const elUnpaidPerempuan = document.getElementById('kpi-unpaid-perempuan');
-    const elGuests = document.getElementById('kpi-total-guests');
-    const elPaidProgress = document.getElementById('kpi-paid-progress');
-    const elPaidPercentText = document.getElementById('kpi-paid-percentage');
-
-    if (elBudget) elBudget.textContent = formatRM(stats.totalBudget);
-    if (elActual) elActual.textContent = formatRM(stats.totalActual);
-    if (elPaid) elPaid.textContent = formatRM(stats.totalPaid);
-    if (elBalance) elBalance.textContent = formatRM(stats.balanceToPay);
-    if (elUnpaidLelaki) elUnpaidLelaki.textContent = formatRM(stats.unpaidLelaki);
-    if (elUnpaidPerempuan) elUnpaidPerempuan.textContent = formatRM(stats.unpaidPerempuan);
-    if (elGuests) elGuests.innerHTML = `${stats.totalGuests} <span style="font-size:0.9rem; font-weight:500; color:var(--text-muted);">(~${stats.totalPax} Pax)</span>`;
-
-    if (elPaidProgress) elPaidProgress.style.width = `${stats.paidPercentage}%`;
-    if (elPaidPercentText) elPaidPercentText.textContent = `${stats.paidPercentage}% Selesai`;
-
-    const tabGuestBadge = document.getElementById('tab-guest-badge');
-    if (tabGuestBadge) tabGuestBadge.textContent = stats.totalGuests;
-
-    const tabExpBadge = document.getElementById('tab-all-exp-badge');
-    if (tabExpBadge) tabExpBadge.textContent = `${stats.totalItems} item`;
+  // Dipanggil selepas setiap perubahan data
+  function updateHeaderSummary() {
+    renderMasterKPI();
   }
 
   // --- Milestone & Financial Progress Tracker ---
   function renderMilestoneTracker() {
-    const stats = calculateMasterStats();
-
-    const paidBadge = document.getElementById('milestone-paid-badge');
-    const itemsBadge = document.getElementById('milestone-items-badge');
-    const barText = document.getElementById('progress-bar-text');
-    const barFill = document.getElementById('glowing-progress-fill');
-    const stepsGrid = document.getElementById('milestone-steps-grid');
-
-    if (paidBadge) {
-      paidBadge.innerHTML = `💳 ${stats.paidPercentage}% Sudah Bayar (${formatRM(stats.totalPaid)})`;
-    }
-
-    if (itemsBadge) {
-      itemsBadge.innerHTML = `✅ ${stats.completedItems}/${stats.totalItems} Item Selesai (${stats.itemsPercentage}%)`;
-    }
-
-    if (barText) {
-      barText.innerHTML = `<strong style="color:var(--emerald-dark);">${stats.paidPercentage}% Sudah Bayar</strong> (${formatRM(stats.totalPaid)} / ${formatRM(stats.totalActual || stats.totalBudget)})`;
-    }
-
-    if (barFill) {
-      barFill.style.width = `${stats.paidPercentage}%`;
-    }
-
-    if (!stepsGrid) return;
-
-    const milestones = [
-      { id: 'tunang', icon: '🌸', title: '1. Pertunangan', date: '5 Sept 2026', venue: 'Kediaman Pengantin Perempuan', theme: 'Soft Pink' },
-      { id: 'nikah', icon: '💍', title: '2. Akad Nikah', date: '27 Mac 2027 (5:00 PTG)', venue: 'Teluk Panglima Garang', theme: 'Putih' },
-      { id: 'bertandang', icon: '🏛️', title: '3. Bertandang Lelaki', date: '30 Mei 2027 (12:00 TGH)', venue: 'Fatimah Grand Hall (500 pax)', theme: 'Champagne' }
-    ];
-
-    let stepsHtml = '';
-    milestones.forEach(m => {
-      const items = appData.expenses.filter(e => e.phase === m.id);
-      const totalCost = items.reduce((acc, c) => acc + (Number(c.actual) || Number(c.budget) || 0), 0);
-      const paidCost = items.reduce((acc, c) => c.status === 'Selesai' ? acc + (Number(c.actual) || Number(c.budget) || 0) : acc, 0);
-      const completedCount = items.filter(e => e.status === 'Selesai').length;
-      const isComplete = items.length > 0 && completedCount === items.length;
-      const progressPercent = totalCost > 0 ? Math.round((paidCost / totalCost) * 100) : (isComplete ? 100 : 0);
-
-      stepsHtml += `
-        <div class="milestone-step-item ${isComplete ? 'step-complete' : 'step-pending'}" 
-             onclick="window.dashboardApp.switchTab('${m.id}')" 
-             style="cursor:pointer;" 
-             title="Klik untuk lihat butiran ${m.title}">
-          <div class="milestone-step-icon">${m.icon}</div>
-          <div class="milestone-step-name">${m.title}</div>
-          <div style="font-size:0.72rem; color:var(--text-dark); font-weight:600; margin-top:2px;">${m.date}</div>
-          <div style="font-size:0.68rem; color:var(--text-muted); margin-top:1px;">📍 ${m.venue} • 🎨 ${m.theme}</div>
-          
-          <div style="height:4px; background:#e2e8f0; border-radius:10px; overflow:hidden; margin:6px 0;">
-            <div style="width:${progressPercent}%; height:100%; background:${isComplete ? 'var(--emerald)' : 'var(--primary)'}; transition: width 0.4s ease;"></div>
-          </div>
-
-          <div class="milestone-step-status">
-            ${isComplete ? '✅ Selesai Semua' : `${progressPercent}% Selesai`}
-          </div>
-          <div style="font-size:0.68rem; color:var(--text-muted); margin-top:2px;">
-            ${completedCount}/${items.length} item • ${formatRM(paidCost)}
-          </div>
-        </div>
-      `;
-    });
-
-    stepsGrid.innerHTML = stepsHtml;
+    const grid = document.getElementById('milestone-steps-grid');
+    if (!grid) return;
+    const pct = items => {
+      let paid = 0, val = 0;
+      items.forEach(i => { const a = getItemAmounts(i); paid += a.paid; val += a.paid + a.unpaid; });
+      return val > 0 ? Math.round(paid / val * 100) : 0;
+    };
+    const card = (id, title, line1, line2, items) => {
+      const done = items.filter(i => i.status === 'Selesai').length;
+      const p = pct(items);
+      return `<button type="button" class="event ${currentTab === id ? 'on' : ''}" aria-pressed="${currentTab === id}" onclick="window.dashboardApp.switchTab('${id}')">
+        <b>${title}</b>
+        <span>${line1}</span>
+        <span>${line2}</span>
+        <i class="track"><i style="width:${p}%"></i></i>
+        <small>${p}% dibayar, ${done}/${items.length} item siap</small>
+      </button>`;
+    };
+    grid.innerHTML = card('all', '📋 Semua majlis', '3 majlis', '2026 hingga 2027', appData.expenses) +
+      EVENTS.map(e => card(e.id, PHASE_ICON[e.id] + ' ' + e.title, e.date + (e.time ? ', ' + e.time : ''), e.venue, appData.expenses.filter(x => x.phase === e.id))).join('');
   }
 
   // Alias untuk serasi dengan panggilan renderMilestones
@@ -814,50 +795,7 @@
 
   // --- Phase Banners Update ---
   function renderPhaseBanners() {
-    const phases = ['tunang', 'nikah', 'bertandang'];
-    phases.forEach(pId => {
-      const items = appData.expenses.filter(e => e.phase === pId);
-      let budget = 0;
-      let actual = 0;
-      let paid = 0;
-      let unpaidLelaki = 0;
-      let unpaidPerempuan = 0;
-
-      items.forEach(item => {
-        const { budget: b, actual: a, paid: p, unpaid: u } = getItemAmounts(item);
-        budget += b;
-        actual += (a > 0 ? a : b);
-        paid += p;
-        if (item.pihak === 'Lelaki') unpaidLelaki += u;
-        else if (item.pihak === 'Perempuan') unpaidPerempuan += u;
-      });
-
-      const balance = Math.max(0, actual - paid);
-
-      const elBudget = document.getElementById(`${pId}-stat-budget`);
-      const elActual = document.getElementById(`${pId}-stat-actual`);
-      const elPaid = document.getElementById(`${pId}-stat-paid`);
-      const elBalance = document.getElementById(`${pId}-stat-balance`);
-      const elUnpaidLelaki = document.getElementById(`${pId}-stat-unpaid-lelaki`);
-      const elUnpaidPerempuan = document.getElementById(`${pId}-stat-unpaid-perempuan`);
-
-      if (elBudget) elBudget.textContent = formatRM(budget);
-      if (elActual) elActual.textContent = formatRM(actual);
-      if (elPaid) elPaid.textContent = formatRM(paid);
-      if (elBalance) elBalance.textContent = formatRM(balance);
-      if (elUnpaidLelaki) elUnpaidLelaki.textContent = formatRM(unpaidLelaki);
-      if (elUnpaidPerempuan) elUnpaidPerempuan.textContent = formatRM(unpaidPerempuan);
-
-      const phaseObj = appData.phases ? appData.phases.find(p => p.id === pId) : null;
-      if (phaseObj) {
-        const elTheme = document.getElementById(`${pId}-banner-theme`);
-        const elVenue = document.getElementById(`${pId}-banner-venue`);
-        const elTime = document.getElementById(`${pId}-banner-time`);
-        if (elTheme && phaseObj.theme) elTheme.textContent = `🎨 Tema: ${phaseObj.theme}`;
-        if (elVenue && phaseObj.venue) elVenue.textContent = `📍 ${phaseObj.venue}`;
-        if (elTime && (phaseObj.timeDisplay || phaseObj.time)) elTime.textContent = `⏰ ${phaseObj.timeDisplay || phaseObj.time}`;
-      }
-    });
+    renderMilestoneTracker();
   }
 
   // --- Tab Navigation ---
@@ -875,16 +813,18 @@
     }
 
     document.querySelectorAll('.nav-tab-btn').forEach(btn => {
-      if (btn.dataset.tab === tabId) {
-        btn.classList.add('active');
-      } else {
-        btn.classList.remove('active');
-      }
+      const isExpenseTab = !['guests', 'receipts', 'charts'].includes(tabId);
+      const on = btn.dataset.tab === tabId || (btn.dataset.tab === 'all' && isExpenseTab);
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-current', on ? 'page' : 'false');
     });
 
     document.querySelectorAll('.tab-pane').forEach(pane => {
       pane.classList.remove('active');
     });
+
+    document.body.dataset.view = ['guests', 'receipts', 'charts'].includes(tabId) ? tabId : 'expenses';
+    renderMilestoneTracker();
 
     const targetPane = document.getElementById(`tab-pane-${tabId}`);
     if (targetPane) {
@@ -999,220 +939,76 @@
     // Filter items based on active filters
     const filteredItems = filterExpenseItems(phaseItems);
 
-    let html = `
-      <!-- 0. Kad Ringkasan Belum Bayar Pihak Lelaki vs Perempuan (Setiap Majlis / Fasa) -->
-      <div class="unpaid-overview-card">
-        <div class="unpaid-overview-header">
-          <div class="unpaid-header-title">
-            <span class="unpaid-header-icon">⏳</span>
-            <div>
-              <h3 class="unpaid-title-text">Baki Belum Dibayar: ${escapeHtml(phaseTitleText)}</h3>
-              <p class="unpaid-title-sub">Pecahan komitmen belum selesai mengikut pihak penanggung (Lelaki vs Perempuan)</p>
-            </div>
-          </div>
-          <div class="unpaid-total-pill">
-            <span class="unpaid-total-lbl">Jumlah Belum Bayar:</span>
-            <span class="unpaid-total-val">${formatRM(totalUnpaid)}</span>
-            <span class="unpaid-total-count">(${totalUnpaidCount} item)</span>
-          </div>
+    const totalAll = totalPaid + totalUnpaid;
+    const paidPct = totalAll > 0 ? Math.round(totalPaid / totalAll * 100) : 0;
+    const totalBudget = phaseItems.reduce((n, i) => n + (Number(i.budget) || 0), 0);
+    const filterOn = activePihakFilter !== 'all' || activeCategoryFilter !== 'all' || expenseFilters.status !== 'all';
+
+    const partyRow = (key, label, cls) => {
+      const p = pStats[key];
+      const w = p.total > 0 ? Math.round(p.paid / p.total * 100) : 100;
+      const on = activePihakFilter === key;
+      return `<button type="button" class="party ${cls} ${on ? 'on' : ''}" aria-pressed="${on}" onclick="window.dashboardApp.setPartyFilter('${on ? 'all' : key}')">
+        <span class="party-name">${label}</span>
+        <span class="party-sum">${formatRM(p.unpaid)}</span>
+        <i class="track"><i style="width:${w}%"></i></i>
+        <small>${p.unpaidCount} item belum bayar</small>
+        <small class="r">${formatRM(p.paid)} sudah bayar</small>
+      </button>`;
+    };
+
+    const html = `
+      <section class="money" aria-label="Ringkasan bayaran ${escapeHtml(phaseTitleText)}">
+        <div class="money-main">
+          <h2>💳 Baki belum dibayar</h2>
+          <p class="big">${formatRM(totalUnpaid)}</p>
+          <i class="track thick"><i style="width:${paidPct}%"></i></i>
+          <dl>
+            <div><dt>✅ Sudah dibayar</dt><dd>${formatRM(totalPaid)} <em>${paidPct}%</em></dd></div>
+            <div><dt>🧾 Jumlah kos</dt><dd>${formatRM(totalAll)}</dd></div>
+            <div><dt>🎯 Bajet asal</dt><dd>${formatRM(totalBudget)}</dd></div>
+          </dl>
         </div>
-
-        <div class="unpaid-cards-grid">
-          <!-- Pihak Lelaki -->
-          <div class="unpaid-party-box box-lelaki ${activePihakFilter === 'Lelaki' ? 'active-filter' : ''}" 
-               onclick="window.dashboardApp.setPartyFilter('${activePihakFilter === 'Lelaki' ? 'all' : 'Lelaki'}')"
-               title="Klik untuk tapis item Pihak Lelaki">
-            <div class="box-top">
-              <div class="box-identity">
-                <span class="box-avatar">🤵</span>
-                <div>
-                  <span class="box-role">Pihak Lelaki</span>
-                  <span class="box-item-count">${pStats.Lelaki.unpaidCount} item belum bayar</span>
-                </div>
-              </div>
-              <span class="box-action-chip ${activePihakFilter === 'Lelaki' ? 'selected' : ''}">
-                ${activePihakFilter === 'Lelaki' ? '✓ Ditapis' : 'Tapis'}
-              </span>
-            </div>
-            <div class="box-main-val text-lelaki">${formatRM(pStats.Lelaki.unpaid)}</div>
-            <div class="box-progress-track">
-              <div class="box-progress-fill fill-lelaki" style="width: ${pStats.Lelaki.total > 0 ? Math.min(100, Math.round((pStats.Lelaki.paid / pStats.Lelaki.total) * 100)) : 100}%"></div>
-            </div>
-            <div class="box-footer-row">
-              <span>Sudah bayar: <strong>${formatRM(pStats.Lelaki.paid)}</strong></span>
-              <span>Jumlah: ${formatRM(pStats.Lelaki.total)}</span>
-            </div>
-          </div>
-
-          <!-- Pihak Perempuan -->
-          <div class="unpaid-party-box box-perempuan ${activePihakFilter === 'Perempuan' ? 'active-filter' : ''}" 
-               onclick="window.dashboardApp.setPartyFilter('${activePihakFilter === 'Perempuan' ? 'all' : 'Perempuan'}')"
-               title="Klik untuk tapis item Pihak Perempuan">
-            <div class="box-top">
-              <div class="box-identity">
-                <span class="box-avatar">👰</span>
-                <div>
-                  <span class="box-role">Pihak Perempuan</span>
-                  <span class="box-item-count">${pStats.Perempuan.unpaidCount} item belum bayar</span>
-                </div>
-              </div>
-              <span class="box-action-chip ${activePihakFilter === 'Perempuan' ? 'selected' : ''}">
-                ${activePihakFilter === 'Perempuan' ? '✓ Ditapis' : 'Tapis'}
-              </span>
-            </div>
-            <div class="box-main-val text-perempuan">${formatRM(pStats.Perempuan.unpaid)}</div>
-            <div class="box-progress-track">
-              <div class="box-progress-fill fill-perempuan" style="width: ${pStats.Perempuan.total > 0 ? Math.min(100, Math.round((pStats.Perempuan.paid / pStats.Perempuan.total) * 100)) : 100}%"></div>
-            </div>
-            <div class="box-footer-row">
-              <span>Sudah bayar: <strong>${formatRM(pStats.Perempuan.paid)}</strong></span>
-              <span>Jumlah: ${formatRM(pStats.Perempuan.total)}</span>
-            </div>
-          </div>
-
-          <!-- Kos Bersama / Kongsi -->
-          <div class="unpaid-party-box box-kongsi ${activePihakFilter === 'Kongsi' ? 'active-filter' : ''}" 
-               onclick="window.dashboardApp.setPartyFilter('${activePihakFilter === 'Kongsi' ? 'all' : 'Kongsi'}')"
-               title="Klik untuk tapis item Kos Bersama">
-            <div class="box-top">
-              <div class="box-identity">
-                <span class="box-avatar">🤝</span>
-                <div>
-                  <span class="box-role">Kos Bersama / Kongsi</span>
-                  <span class="box-item-count">${pStats.Kongsi.unpaidCount} item belum bayar</span>
-                </div>
-              </div>
-              <span class="box-action-chip ${activePihakFilter === 'Kongsi' ? 'selected' : ''}">
-                ${activePihakFilter === 'Kongsi' ? '✓ Ditapis' : 'Tapis'}
-              </span>
-            </div>
-            <div class="box-main-val text-kongsi">${formatRM(pStats.Kongsi.unpaid)}</div>
-            <div class="box-progress-track">
-              <div class="box-progress-fill fill-kongsi" style="width: ${pStats.Kongsi.total > 0 ? Math.min(100, Math.round((pStats.Kongsi.paid / pStats.Kongsi.total) * 100)) : 100}%"></div>
-            </div>
-            <div class="box-footer-row">
-              <span>Sudah bayar: <strong>${formatRM(pStats.Kongsi.paid)}</strong></span>
-              <span>Jumlah: ${formatRM(pStats.Kongsi.total)}</span>
-            </div>
-          </div>
+        <div class="money-party">
+          <h3>👥 Siapa perlu bayar</h3>
+          ${partyRow('Lelaki', '🤵 Pihak lelaki', 'c-l')}
+          ${partyRow('Perempuan', '👰 Pihak perempuan', 'c-p')}
+          ${partyRow('Kongsi', '🤝 Kos bersama', 'c-k')}
         </div>
+      </section>
+
+      <div class="tools">
+        <label class="search"><span class="vh">Cari item</span>
+          <input type="search" id="exp-search-${activePhaseId || 'all'}" value="${escapeHtml(expenseFilters.search)}" placeholder="Cari item atau catatan" oninput="window.dashboardApp.handleSearchChange(this.value)"></label>
+        <select aria-label="Bahagian" onchange="window.dashboardApp.setCategoryFilter(this.value)">
+          <option value="all">Semua bahagian</option>
+          ${availableGroups.map(g => `<option value="${escapeHtml(g.title)}" ${activeCategoryFilter === g.title ? 'selected' : ''}>${groupIcon(g.title)} ${escapeHtml(cleanTitle(g.title))} (${g.count})</option>`).join('')}
+        </select>
+        <select aria-label="Status bayaran" onchange="window.dashboardApp.handleStatusFilterChange(this.value)">
+          <option value="all" ${expenseFilters.status === 'all' ? 'selected' : ''}>Semua status</option>
+          <option value="Belum" ${expenseFilters.status === 'Belum' ? 'selected' : ''}>⏳ Belum bayar</option>
+          <option value="Deposit" ${expenseFilters.status === 'Deposit' ? 'selected' : ''}>🟣 Deposit</option>
+          <option value="Selesai" ${expenseFilters.status === 'Selesai' ? 'selected' : ''}>✅ Sudah bayar</option>
+        </select>
+        <select aria-label="Susun" onchange="window.dashboardApp.setExpenseSort(this.value)">
+          ${[['manual', '↕️ Susunan sendiri'], ['baki', '⬇️ Baki tertinggi'], ['kos', '⬇️ Kos tertinggi'], ['nama', '🔤 Nama A ke Z']].map(o => `<option value="${o[0]}" ${expenseSort === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}
+        </select>
+        <button type="button" class="btn btn-primary" onclick="window.dashboardApp.openAddExpenseModal('${activePhaseId || 'nikah'}')">Tambah belanja</button>
       </div>
 
-      <!-- 1. Unified Segmented Party Control Bar (Kemas & Jimat Ruang) -->
-      <div class="party-segmented-bar">
-        <button class="seg-btn ${activePihakFilter === 'all' ? 'active' : ''}" onclick="window.dashboardApp.setPartyFilter('all')">
-          <div class="seg-btn-left">
-            <span class="seg-icon">🌟</span>
-            <span class="seg-name">Semua Pihak</span>
-            <span class="seg-badge">${phaseItems.length}</span>
-          </div>
-          <div class="seg-amount-group">
-            <span class="seg-amount-unpaid">Belum: ${formatRM(totalUnpaid)}</span>
-            <span class="seg-amount-total">Jumlah: ${formatRM(totalActual)}</span>
-          </div>
-        </button>
-
-        <button class="seg-btn seg-perempuan ${activePihakFilter === 'Perempuan' ? 'active' : ''}" onclick="window.dashboardApp.setPartyFilter('Perempuan')">
-          <div class="seg-btn-left">
-            <span class="seg-icon">👰</span>
-            <span class="seg-name">Pihak Perempuan</span>
-            <span class="seg-badge">${pStats.Perempuan.count}</span>
-          </div>
-          <div class="seg-amount-group">
-            <span class="seg-amount-unpaid" style="color:#be185d;">Belum: ${formatRM(pStats.Perempuan.unpaid)}</span>
-            <span class="seg-amount-total">Jumlah: ${formatRM(pStats.Perempuan.total)}</span>
-          </div>
-        </button>
-
-        <button class="seg-btn seg-lelaki ${activePihakFilter === 'Lelaki' ? 'active' : ''}" onclick="window.dashboardApp.setPartyFilter('Lelaki')">
-          <div class="seg-btn-left">
-            <span class="seg-icon">🤵</span>
-            <span class="seg-name">Pihak Lelaki</span>
-            <span class="seg-badge">${pStats.Lelaki.count}</span>
-          </div>
-          <div class="seg-amount-group">
-            <span class="seg-amount-unpaid" style="color:#1d4ed8;">Belum: ${formatRM(pStats.Lelaki.unpaid)}</span>
-            <span class="seg-amount-total">Jumlah: ${formatRM(pStats.Lelaki.total)}</span>
-          </div>
-        </button>
-
-        <button class="seg-btn seg-bersama ${activePihakFilter === 'Kongsi' ? 'active' : ''}" onclick="window.dashboardApp.setPartyFilter('Kongsi')">
-          <div class="seg-btn-left">
-            <span class="seg-icon">🤝</span>
-            <span class="seg-name">Kos Bersama</span>
-            <span class="seg-badge">${pStats.Kongsi.count}</span>
-          </div>
-          <div class="seg-amount-group">
-            <span class="seg-amount-unpaid" style="color:#7c3aed;">Belum: ${formatRM(pStats.Kongsi.unpaid)}</span>
-            <span class="seg-amount-total">Jumlah: ${formatRM(pStats.Kongsi.total)}</span>
-          </div>
-        </button>
+      <div class="list-head">
+        <h2>Senarai belanja</h2>
+        <span>${filteredItems.length} item</span>
+        ${filterOn ? `<button type="button" class="link" onclick="window.dashboardApp.clearExpenseFilters()">Buang tapisan</button>` : ''}
+        <span class="sp"></span>
+        ${viewMode === 'grouped' ? `<button type="button" class="link" onclick="window.dashboardApp.expandAllGroups(true)">Buka semua</button>
+        <button type="button" class="link" onclick="window.dashboardApp.expandAllGroups(false)">Tutup semua</button>` : ''}
+        <button type="button" class="link" onclick="window.dashboardApp.setViewMode('${viewMode === 'grouped' ? 'table' : 'grouped'}')">${viewMode === 'grouped' ? 'Lihat satu senarai' : 'Lihat ikut bahagian'}</button>
       </div>
 
-      <!-- 2. Unified Search, Filter & Action Toolbar -->
-      <div class="unified-action-bar">
-        <div class="action-search-wrap">
-          <span class="search-icon">🔍</span>
-          <input type="text" class="unified-search-input" value="${escapeHtml(expenseFilters.search)}" placeholder="Cari sebarang barang, catatan, atau kategori..." oninput="window.dashboardApp.handleSearchChange(this.value)">
-        </div>
+      <p class="hint">${expenseSort === 'manual' ? 'Tarik ⠿ untuk susun bahagian atau item.' : 'Pilih "Susunan sendiri" untuk tarik dan susun semula.'}</p>
 
-        <div class="action-tools-wrap">
-          <select class="unified-select-filter" onchange="window.dashboardApp.handleStatusFilterChange(this.value)">
-            <option value="all" ${expenseFilters.status === 'all' ? 'selected' : ''}>Semua Status</option>
-            <option value="Selesai" ${expenseFilters.status === 'Selesai' ? 'selected' : ''}>✅ Sudah Bayar</option>
-            <option value="Deposit" ${expenseFilters.status === 'Deposit' ? 'selected' : ''}>⏳ Deposit</option>
-            <option value="Belum" ${expenseFilters.status === 'Belum' ? 'selected' : ''}>❌ Belum Bayar</option>
-          </select>
-
-          <div class="view-mode-toggle">
-            <button class="view-mode-btn ${viewMode === 'grouped' ? 'active' : ''}" onclick="window.dashboardApp.setViewMode('grouped')" title="Paparan Berkelompok">
-              🗂️ Kumpulan
-            </button>
-            <button class="view-mode-btn ${viewMode === 'table' ? 'active' : ''}" onclick="window.dashboardApp.setViewMode('table')" title="Jadual Penuh">
-              📋 Jadual
-            </button>
-          </div>
-
-          <button class="btn btn-primary btn-sm" onclick="window.dashboardApp.openAddExpenseModal('${activePhaseId || 'tunang'}')">
-            ➕ Tambah Belanja
-          </button>
-        </div>
-      </div>
-
-      <!-- 3. Lightweight Clean Category Ribbon -->
-      <div class="category-ribbon">
-        <div class="category-ribbon-pills">
-          <span class="category-ribbon-label">Kategori:</span>
-          <button class="ribbon-pill ${activeCategoryFilter === 'all' ? 'active' : ''}" onclick="window.dashboardApp.setCategoryFilter('all')">
-            Semua <span class="ribbon-count">${availableGroups.reduce((s, g) => s + g.count, 0)}</span>
-          </button>
-          ${availableGroups.map(grp => `
-            <button class="ribbon-pill ${activeCategoryFilter === grp.title ? 'active' : ''}" onclick="window.dashboardApp.setCategoryFilter('${escapeHtml(grp.title)}')">
-              ${escapeHtml(grp.title)} <span class="ribbon-count">${grp.count}</span>
-            </button>
-          `).join('')}
-        </div>
-        <div class="category-ribbon-actions">
-          <button class="ribbon-action-btn" onclick="window.dashboardApp.expandAllGroups(true)">📂 Buka Semua</button>
-          <button class="ribbon-action-btn" onclick="window.dashboardApp.expandAllGroups(false)">📁 Tutup Semua</button>
-        </div>
-      </div>
-
-      ${activeCategoryFilter !== 'all' ? `
-        <div class="focused-category-banner">
-          <div class="focused-category-info">
-            <span>📌 Fokus Bahagian:</span>
-            <strong class="focused-category-title">${escapeHtml(activeCategoryFilter)}</strong>
-            <span style="font-size:0.75rem; color:var(--text-muted);">(${filteredItems.length} item)</span>
-          </div>
-          <button class="btn btn-outline btn-sm" style="padding:3px 10px; font-size:0.75rem;" onclick="window.dashboardApp.setCategoryFilter('all')">
-            ✕ Tunjuk Semua
-          </button>
-        </div>
-      ` : ''}
-
-      <!-- Items Container (Targeted DOM for instant search response) -->
-      <div class="expenses-items-wrapper" id="expenses-items-wrapper">
+      <div class="expenses-items-wrapper">
         ${renderItemsBlock(filteredItems, isAll)}
       </div>
     `;
@@ -1222,271 +1018,109 @@
 
   function renderItemsBlock(filteredItems, isAll) {
     if (filteredItems.length === 0) {
-      return `
-        <div style="background:white; border:1px solid var(--border-color); border-radius:var(--radius-lg); padding:50px 20px; text-align:center; color:var(--text-muted); margin-bottom:24px;">
-          <div style="font-size:2.5rem; margin-bottom:10px;">🔍</div>
-          <h3 style="color:var(--text-dark); margin-bottom:6px;">Tiada item dijumpai</h3>
-          <p style="font-size:0.88rem;">Tiada perbelanjaan menepati carian atau tapisan ini. Cuba klik "Semua Bahagian" atau tambah item baru.</p>
-        </div>
-      `;
+      return `<div class="empty"><h3>Tiada item dijumpai</h3><p>Cuba tukar carian atau tapisan, atau tambah item baharu.</p></div>`;
     }
-
-    if (viewMode === 'grouped') {
-      const groupsMap = new Map();
-      filteredItems.forEach(item => {
-        const groupTitle = item.groupTitle || '✨ Lain-lain Persiapan';
-        if (!groupsMap.has(groupTitle)) {
-          groupsMap.set(groupTitle, []);
-        }
-        groupsMap.get(groupTitle).push(item);
-      });
-
-      // Susun seksyen mengikut turutan perkahwinan yang tepat dan betul
-      const currentPhaseContext = isAll ? 'all' : currentTab;
-      const sortedGroupEntries = Array.from(groupsMap.entries()).sort((a, b) => {
-        return getGroupOrderScore(a[0], currentPhaseContext) - getGroupOrderScore(b[0], currentPhaseContext);
-      });
-
-      let blockHtml = `<div class="groups-container">`;
-      let gIndex = 0;
-
-      sortedGroupEntries.forEach(([groupTitle, itemsInGroup]) => {
-        let gBudget = 0;
-        let gActual = 0;
-        let gPaid = 0;
-        let gUnpaid = 0;
-        const gPihak = {
-          Lelaki: { unpaid: 0, paid: 0, count: 0 },
-          Perempuan: { unpaid: 0, paid: 0, count: 0 },
-          Kongsi: { unpaid: 0, paid: 0, count: 0 }
-        };
-
-        itemsInGroup.forEach(c => {
-          const { budget: b, actual: a, val, paid, unpaid } = getItemAmounts(c);
-          gBudget += b;
-          gActual += (a > 0 ? a : b);
-          gPaid += paid;
-          gUnpaid += unpaid;
-
-          const side = c.pihak || 'Kongsi';
-          if (!gPihak[side]) gPihak[side] = { unpaid: 0, paid: 0, count: 0 };
-          gPihak[side].count += 1;
-          gPihak[side].paid += paid;
-          gPihak[side].unpaid += unpaid;
-        });
-
-        const groupKey = itemsInGroup[0].groupKey || getStandardGroupKey(groupTitle, itemsInGroup[0]);
-        const tabPrefix = isAll ? 'all' : (currentTab || 'all');
-        const cardId = `card-${tabPrefix}-${escapeHtml(groupKey)}`;
-
-        // Jika ada kad yang sedang dibuka, pastikan ia kekal dibuka (tidak tertutup sendiri)
-        let isCollapsed;
-        if (activeCategoryFilter !== 'all') {
-          isCollapsed = false;
-        } else if (expandedGroupCardIds.size > 0) {
-          isCollapsed = !expandedGroupCardIds.has(cardId) &&
-                        !expandedGroupCardIds.has(groupKey) &&
-                        !expandedGroupCardIds.has('card-' + groupKey);
-        } else {
-          isCollapsed = lastActiveGroupKey ? (groupKey !== lastActiveGroupKey) : (gIndex > 0);
-        }
-        gIndex++;
-
-        blockHtml += `
-          <div class="group-card ${isCollapsed ? 'collapsed' : ''}" id="${cardId}" data-group-key="${escapeHtml(groupKey)}">
-            <div class="group-card-header" onclick="window.dashboardApp.toggleGroupCard(this)">
-              <div class="group-header-left">
-                <span class="group-header-title">${escapeHtml(groupTitle)}</span>
-                <span class="group-item-count">${itemsInGroup.length} item</span>
-                <div class="group-unpaid-breakdown-tags">
-                  ${gUnpaid === 0 ? `
-                    <span class="unpaid-tag tag-all-paid">✅ Semua Selesai Bayar</span>
-                  ` : `
-                    ${gPihak.Lelaki.unpaid > 0 ? `<span class="unpaid-tag tag-lelaki">🤵 Lelaki Belum: <strong>${formatRM(gPihak.Lelaki.unpaid)}</strong></span>` : ''}
-                    ${gPihak.Perempuan.unpaid > 0 ? `<span class="unpaid-tag tag-perempuan">👰 Perempuan Belum: <strong>${formatRM(gPihak.Perempuan.unpaid)}</strong></span>` : ''}
-                    ${gPihak.Kongsi.unpaid > 0 ? `<span class="unpaid-tag tag-kongsi">🤝 Kongsi Belum: <strong>${formatRM(gPihak.Kongsi.unpaid)}</strong></span>` : ''}
-                  `}
-                </div>
-              </div>
-              <div class="group-header-right">
-                <div class="group-subtotal-chip">
-                  <span>Anggaran: <strong>${formatRM(gBudget)}</strong></span>
-                  <span style="color:var(--border-color);">|</span>
-                  <span>Sebenar: <strong style="color:var(--primary);">${formatRM(gActual)}</strong></span>
-                  <span style="color:var(--border-color);">|</span>
-                  <span style="color:var(--emerald-dark);">Sudah: <strong>${formatRM(gPaid)}</strong></span>
-                  <span style="color:var(--border-color);">|</span>
-                  <span style="color:#b45309; font-weight:700;">⏳ Belum: <strong>${formatRM(gUnpaid)}</strong></span>
-                </div>
-                <button type="button" class="btn-group-add-item" onclick="event.stopPropagation(); window.dashboardApp.openAddExpenseModalWithGroup('${escapeHtml(groupTitle).replace(/'/g, "\\'")}', '${escapeHtml(itemsInGroup[0]?.phase || currentTab)}', '${escapeHtml(itemsInGroup[0]?.pihak || 'Kongsi')}')" title="Tambah item dalam ${escapeHtml(groupTitle)}">
-                  <span>➕</span> Tambah
-                </button>
-                <span class="group-collapse-icon">${isCollapsed ? '▶' : '▼'}</span>
-              </div>
-            </div>
-
-            <div class="group-card-body">
-              <div class="table-responsive">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th style="width: 28px; text-align:center;" title="Tarik untuk susun semula turutan">↕</th>
-                      <th style="width: 50px; text-align:center;">Selesai</th>
-                      <th style="width: 35px;">Bil</th>
-                      <th>Perkara & Catatan</th>
-                      ${isAll ? '<th>Fasa Majlis</th>' : ''}
-                      <th>Pihak Penanggung</th>
-                      <th>Anggaran (RM)</th>
-                      <th>Sebenar (RM)</th>
-                      <th>Status Bayaran</th>
-                      <th style="text-align:center;">Resit / Dokumen</th>
-                      <th style="text-align:center; width: 110px;">Tindakan</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${renderRowsHTML(itemsInGroup, isAll, false)}
-                  </tbody>
-                </table>
-              </div>
-
-              <div class="group-card-footer">
-                <div class="group-footer-stat-summary">
-                  <span class="footer-stat-lead">📊 Status Seksyen:</span>
-                  <span class="footer-stat-chip paid">✅ Sudah Bayar: ${formatRM(gPaid)}</span>
-                  <span class="footer-stat-chip unpaid">⏳ Belum Bayar: ${formatRM(gUnpaid)}</span>
-                  ${gPihak.Lelaki.unpaid > 0 ? `<span class="footer-stat-chip lelaki">🤵 Belah Lelaki: ${formatRM(gPihak.Lelaki.unpaid)}</span>` : ''}
-                  ${gPihak.Perempuan.unpaid > 0 ? `<span class="footer-stat-chip perempuan">👰 Belah Perempuan: ${formatRM(gPihak.Perempuan.unpaid)}</span>` : ''}
-                  ${gPihak.Kongsi.unpaid > 0 ? `<span class="footer-stat-chip kongsi">🤝 Bersama: ${formatRM(gPihak.Kongsi.unpaid)}</span>` : ''}
-                </div>
-                <button type="button" class="group-footer-add-btn" onclick="window.dashboardApp.openAddExpenseModalWithGroup('${escapeHtml(groupTitle).replace(/'/g, "\\'")}', '${escapeHtml(itemsInGroup[0]?.phase || currentTab)}', '${escapeHtml(itemsInGroup[0]?.pihak || 'Kongsi')}')">
-                  <span>➕</span> Tambah Item Baharu ke dalam <strong>${escapeHtml(groupTitle)}</strong>
-                </button>
-              </div>
-            </div>
-          </div>
-        `;
-      });
-
-      blockHtml += `</div>`;
-      return blockHtml;
-    } else {
+    const manual = expenseSort === 'manual';
+    const cost = i => { const a = getItemAmounts(i); return a.paid + a.unpaid; };
+    const sortItems = list => manual ? list : [...list].sort((a, b) =>
+      expenseSort === 'baki' ? getItemAmounts(b).unpaid - getItemAmounts(a).unpaid
+      : expenseSort === 'kos' ? cost(b) - cost(a)
+      : String(a.description).localeCompare(String(b.description), 'ms'));
+    const sum = list => list.reduce((t, i) => { const a = getItemAmounts(i); t.budget += a.budget; t.paid += a.paid; t.unpaid += a.unpaid; t.done += i.status === 'Selesai' ? 1 : 0; return t; }, { budget: 0, paid: 0, unpaid: 0, done: 0 });
+    const table = (items, showGroup) => {
+      const t = sum(items);
       return `
-        <div class="table-container">
-          <div class="table-responsive">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th style="width: 28px; text-align:center;" title="Tarik untuk susun semula turutan">↕</th>
-                  <th style="width: 50px; text-align:center;">Selesai</th>
-                  <th style="width: 35px;">Bil</th>
-                  <th>Perkara & Catatan</th>
-                  <th>Bahagian / Kategori</th>
-                  ${isAll ? '<th>Fasa Majlis</th>' : ''}
-                  <th>Pihak</th>
-                  <th>Anggaran (RM)</th>
-                  <th>Sebenar (RM)</th>
-                  <th>Status Bayaran</th>
-                  <th style="text-align:center;">Resit / Dokumen</th>
-                  <th style="text-align:center; width: 110px;">Tindakan</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${renderRowsHTML(filteredItems, isAll, true)}
-              </tbody>
-            </table>
+      <table class="items ${isAll ? 'has-phase' : ''}">
+        <thead><tr>
+          <th class="t-grip"><span class="vh">Susun</span></th><th class="t-tick">Siap</th><th class="t-name">Perkara</th>
+          ${isAll ? '<th class="t-phase">Majlis</th>' : ''}<th class="t-party">Pihak</th>
+          <th class="num t-bud">Bajet (RM)</th><th class="num t-cost">Kos (RM)</th><th class="t-stat">Status</th><th class="t-act"><span class="vh">Tindakan</span></th>
+        </tr></thead>
+        <tbody data-sortable="items">${renderRowsHTML(sortItems(items), isAll, showGroup)}</tbody>
+        <tfoot><tr><td colspan="${isAll ? 5 : 4}">Jumlah ${items.length} item</td><td class="num t-bud">${formatNum(t.budget)}</td><td class="num t-cost">${formatNum(t.paid + t.unpaid)}</td><td colspan="2">Baki ${formatRM(t.unpaid)}</td></tr></tfoot>
+      </table>`;
+    };
+
+    if (viewMode !== 'grouped') return `<div class="panel">${table(filteredItems, true)}</div>`;
+
+    const groupsMap = new Map();
+    filteredItems.forEach(item => {
+      const t = item.groupTitle || '✨ Lain-lain Persiapan';
+      if (!groupsMap.has(t)) groupsMap.set(t, []);
+      groupsMap.get(t).push(item);
+    });
+    const ctx = isAll ? 'all' : currentTab;
+    const entries = Array.from(groupsMap.entries()).map(e => [...e, sum(e[1])]).sort((a, b) =>
+      expenseSort === 'baki' ? b[2].unpaid - a[2].unpaid
+      : expenseSort === 'kos' ? (b[2].paid + b[2].unpaid) - (a[2].paid + a[2].unpaid)
+      : expenseSort === 'nama' ? cleanTitle(a[0]).localeCompare(cleanTitle(b[0]), 'ms')
+      : getGroupOrderScore(a[0], ctx) - getGroupOrderScore(b[0], ctx));
+    const searching = !!expenseFilters.search || expenseFilters.status !== 'all' || activeCategoryFilter !== 'all';
+    const all = sum(filteredItems);
+
+    return `<div class="panel">
+      <div class="g-row g-labels" aria-hidden="true"><span></span><span>Bahagian</span><span>Item siap</span><span class="num">Kos (RM)</span><span class="num">Dibayar (RM)</span><span class="num">Baki (RM)</span></div>
+      <div data-sortable="groups" data-ctx="${ctx}">` + entries.map(([groupTitle, items, t]) => {
+      const pct = Math.round(t.done / items.length * 100);
+      const groupKey = items[0].groupKey || getStandardGroupKey(groupTitle, items[0]);
+      const cardId = `card-${ctx}-${escapeHtml(groupKey)}`;
+      const open = searching || expandedGroupCardIds.has(cardId) || expandedGroupCardIds.has(groupKey) || expandedGroupCardIds.has('card-' + groupKey);
+      const addArgs = `'${escapeHtml(groupTitle).replace(/'/g, "\\'")}', '${escapeHtml(isAll ? items[0].phase : currentTab)}', '${escapeHtml(items[0].pihak || 'Kongsi')}'`;
+      const name = escapeHtml(cleanTitle(groupTitle));
+      return `
+        <section class="group-card ${open ? '' : 'collapsed'}" id="${cardId}" data-group-key="${escapeHtml(groupKey)}" data-title="${escapeHtml(groupTitle)}">
+          <div class="g-bar">
+            ${manual ? `<button type="button" class="grip" data-grip aria-label="Susun bahagian ${name}. Guna anak panah atas dan bawah.">⠿</button>` : '<span class="grip"></span>'}
+            <button type="button" class="group-head g-row" aria-expanded="${open}" onclick="window.dashboardApp.toggleGroupCard(this)">
+              <span class="chev" aria-hidden="true"></span>
+              <span class="g-name"><span class="ico" aria-hidden="true">${groupIcon(groupTitle)}</span>${name}</span>
+              <span class="g-prog"><i class="track"><i style="width:${pct}%"></i></i>${t.done}/${items.length}</span>
+              <span class="num g-cost">${formatNum(t.paid + t.unpaid)}</span>
+              <span class="num g-paid">${formatNum(t.paid)}</span>
+              <span class="num g-sum">${t.unpaid > 0 ? formatNum(t.unpaid) : (t.paid > 0 ? '✅ Lunas' : '0.00')}</span>
+            </button>
           </div>
-        </div>
-      `;
-    }
+          <div class="group-card-body">
+            ${table(items, false)}
+            <button type="button" class="add-row" onclick="window.dashboardApp.openAddExpenseModalWithGroup(${addArgs})">➕ Tambah item dalam ${name}</button>
+          </div>
+        </section>`;
+    }).join('') + `</div>
+      <div class="g-row g-total"><span></span><span>Jumlah semua</span><span>${all.done}/${filteredItems.length} siap</span><span class="num g-cost">${formatNum(all.paid + all.unpaid)}</span><span class="num g-paid">${formatNum(all.paid)}</span><span class="num g-sum">${formatNum(all.unpaid)}</span></div>
+    </div>`;
   }
 
   function renderRowsHTML(items, isAll, showGroupInRow = false) {
-    return items.map((item, idx) => {
-      const budget = Number(item.budget) || 0;
-      const actual = Number(item.actual) || 0;
-      const isPaid = item.status === 'Selesai';
+    const api = 'window.dashboardApp';
+    return items.map(item => {
+      const { budget, actual, val, paid, unpaid, isPaid } = getItemAmounts(item);
       const isDeposit = item.status === 'Deposit';
-
-      let statusBadge = '';
-      if (isPaid) {
-        statusBadge = `<span class="badge badge-completed" title="Klik untuk tukar status">✅ Selesai</span>`;
-      } else if (isDeposit) {
-        statusBadge = `<span class="badge badge-deposit" title="Klik untuk tukar status">⏳ Deposit</span>`;
-      } else {
-        statusBadge = `<span class="badge badge-pending" title="Klik untuk tukar status">❌ Belum Bayar</span>`;
-      }
-
-      let pihakBadge = '';
-      let rowClass = 'row-party-kongsi';
-      if (item.pihak === 'Lelaki') {
-        pihakBadge = `<span class="badge badge-pihak-lelaki">🤵 Pihak Lelaki</span>`;
-        rowClass = 'row-party-lelaki';
-      } else if (item.pihak === 'Perempuan') {
-        pihakBadge = `<span class="badge badge-pihak-perempuan">👰 Pihak Perempuan</span>`;
-        rowClass = 'row-party-perempuan';
-      } else {
-        pihakBadge = `<span class="badge badge-pihak-kongsi">🤝 Kos Bersama</span>`;
-      }
-
+      const p = PARTY[item.pihak] || PARTY.Kongsi;
+      const name = escapeHtml(item.description);
+      const st = isPaid ? 'paid' : isDeposit ? 'dep' : 'due';
+      const opt = (v, t, on) => `<option value="${v}" ${on ? 'selected' : ''}>${t}</option>`;
       return `
-        <tr class="${rowClass} draggable-row" 
-            data-id="${item.id}"
-            data-phase="${escapeHtml(item.phase || '')}"
-            data-grouptitle="${escapeHtml(item.groupTitle || '')}"
-            draggable="true"
-            ondragstart="window.dashboardApp.handleRowDragStart(event)"
-            ondragover="window.dashboardApp.handleRowDragOver(event)"
-            ondragleave="window.dashboardApp.handleRowDragLeave(event)"
-            ondrop="window.dashboardApp.handleRowDrop(event)"
-            ondragend="window.dashboardApp.handleRowDragEnd(event)">
-          <td class="drag-handle-cell" title="Tarik untuk susun semula turutan">
-            <span class="drag-handle">⠿</span>
+        <tr class="${isPaid ? 'is-paid' : ''}" data-id="${item.id}" data-phase="${escapeHtml(item.phase || '')}" data-grouptitle="${escapeHtml(item.groupTitle || '')}">
+          <td class="t-grip">${expenseSort === 'manual' ? `<button type="button" class="grip" data-grip aria-label="Susun ${name}. Guna anak panah atas dan bawah.">⠿</button>` : ''}</td>
+          <td class="t-tick"><button type="button" class="tick-btn ${isPaid ? 'ticked' : ''}" aria-pressed="${isPaid}" aria-label="${isPaid ? 'Tandakan belum' : 'Tandakan siap'}: ${name}" onclick="${api}.quickToggleStatus('${item.id}')"></button></td>
+          <td class="t-name"><b>${name}</b>${showGroupInRow ? `<small>${groupIcon(item.groupTitle)} ${escapeHtml(cleanTitle(item.groupTitle || item.category))}</small>` : ''}${item.notes ? `<small class="note">📝 ${escapeHtml(item.notes)}</small>` : ''}</td>
+          ${isAll ? `<td class="t-phase">${PHASE_ICON[item.phase] || ''} ${escapeHtml((EVENTS.find(e => e.id === item.phase) || {}).title || item.phaseTitle || '')}</td>` : ''}
+          <td class="t-party">${p.icon} ${p.label}</td>
+          <td class="num t-bud">${budget > 0 ? formatNum(budget) : '-'}</td>
+          <td class="num t-cost ${actual > budget && budget > 0 ? 'over' : actual > 0 || isPaid ? '' : 'est'}">${formatNum(val)}${actual === 0 && val > 0 && !isPaid ? '<small>anggaran</small>' : ''}</td>
+          <td class="t-stat"><select class="stat ${st}" aria-label="Status ${name}" onchange="${api}.setExpenseStatus('${item.id}', this.value)">
+            ${opt('Belum', '⏳ Belum', !isPaid && !isDeposit)}${opt('Deposit', '🟣 Deposit', isDeposit)}${opt('Selesai', '✅ Selesai', isPaid)}</select>
+            ${isDeposit && paid > 0 ? `<small>baki ${formatNum(unpaid)}</small>` : ''}</td>
+          <td class="t-act">
+            <button type="button" class="ib" aria-label="Ubah ${name}" title="Ubah" onclick="${api}.openEditExpenseModal('${item.id}')">✏️</button>
+            <details class="more"><summary aria-label="Tindakan lain untuk ${name}"></summary>
+              <div class="menu">
+                <button type="button" onclick="${api}.handleReceiptAction('${item.id}')">${item.hasReceipt ? '🧾 Lihat resit' : '📎 Muat naik resit'}</button>
+                <button type="button" class="danger" onclick="${api}.deleteExpense('${item.id}')">🗑️ Padam</button>
+              </div>
+            </details>
           </td>
-          <td style="text-align:center;">
-            <button class="tick-btn ${isPaid ? 'ticked' : ''}" 
-                    title="${isPaid ? 'Tandakan belum bayar' : 'Tandakan selesai bayar'}" 
-                    onclick="event.stopPropagation(); window.dashboardApp.quickToggleStatus('${item.id}')">
-              ✓
-            </button>
-          </td>
-          <td style="color:var(--text-muted); font-size:0.8rem; font-weight:600;">${idx + 1}</td>
-          <td>
-            <div class="item-desc">${escapeHtml(item.description)}</div>
-            ${item.notes ? `<div class="item-subdesc">📝 ${escapeHtml(item.notes)}</div>` : ''}
-          </td>
-          ${showGroupInRow ? `<td><span class="tag-pill" style="font-size:0.75rem;">${escapeHtml(item.groupTitle || item.category)}</span></td>` : ''}
-          ${isAll ? `<td><span class="tag-pill" style="font-size:0.75rem;">${escapeHtml(item.phaseTitle || item.phase)}</span></td>` : ''}
-          <td>${pihakBadge}</td>
-          <td style="font-weight:600; color:var(--text-dark);">${budget > 0 ? formatRM(budget) : '-'}</td>
-          <td style="font-weight:700; color:${actual > budget && budget > 0 ? 'var(--primary)' : 'var(--emerald-dark)'};">
-            ${actual > 0 ? formatRM(actual) : '-'}
-          </td>
-          <td>
-            <div style="cursor:pointer;" onclick="window.dashboardApp.quickToggleStatus('${item.id}')">
-              ${statusBadge}
-            </div>
-          </td>
-          <td style="text-align:center;">
-            <button class="receipt-badge-btn ${item.hasReceipt ? 'has-receipt' : ''}" 
-                    title="${item.hasReceipt ? 'Lihat Resit' : 'Muat Naik Resit'}" 
-                    onclick="event.stopPropagation(); window.dashboardApp.handleReceiptAction('${item.id}')">
-              ${item.hasReceipt ? '🧾 Resit Ada' : '📎 + Resit'}
-            </button>
-          </td>
-          <td>
-            <div class="action-btns">
-              <button class="icon-btn icon-move" title="Alih ke Atas" onclick="event.stopPropagation(); window.dashboardApp.moveExpenseItem('${item.id}', 'up')">▲</button>
-              <button class="icon-btn icon-move" title="Alih ke Bawah" onclick="event.stopPropagation(); window.dashboardApp.moveExpenseItem('${item.id}', 'down')">▼</button>
-              <button class="icon-btn icon-edit" title="Kemaskini Item" onclick="window.dashboardApp.openEditExpenseModal('${item.id}')">
-                ✏️
-              </button>
-              <button class="icon-btn icon-delete" title="Padam Item" onclick="window.dashboardApp.deleteExpense('${item.id}')">
-                🗑️
-              </button>
-            </div>
-          </td>
-        </tr>
-      `;
+        </tr>`;
     }).join('');
   }
 
@@ -1494,6 +1128,14 @@
   function setPartyFilter(party) {
     activePihakFilter = party;
     activeCategoryFilter = 'all';
+    renderExpensesView();
+  }
+
+  function clearExpenseFilters() {
+    activePihakFilter = 'all';
+    activeCategoryFilter = 'all';
+    expenseFilters.status = 'all';
+    expenseFilters.search = '';
     renderExpensesView();
   }
 
@@ -1507,6 +1149,7 @@
     const cards = activePane.querySelectorAll('.group-card');
     cards.forEach(card => {
       const groupKey = card.dataset.groupKey;
+      card.querySelector('.group-head')?.setAttribute('aria-expanded', String(expand));
       if (expand) {
         card.classList.remove('collapsed');
         if (card.id) expandedGroupCardIds.add(card.id);
@@ -1537,6 +1180,7 @@
     const card = headerEl.closest('.group-card');
     if (!card) return;
     const isCollapsed = card.classList.contains('collapsed');
+    headerEl.setAttribute('aria-expanded', String(isCollapsed));
     const groupKey = card.dataset.groupKey;
     if (isCollapsed) {
       card.classList.remove('collapsed');
@@ -1547,7 +1191,6 @@
       }
       const icon = card.querySelector('.group-collapse-icon');
       if (icon) icon.textContent = '▼';
-      card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } else {
       card.classList.add('collapsed');
       if (card.id) expandedGroupCardIds.delete(card.id);
@@ -1592,7 +1235,7 @@
 
   function handleSearchChange(val) {
     expenseFilters.search = (val || '').trim();
-    const itemsWrap = document.getElementById('expenses-items-wrapper');
+    const itemsWrap = document.querySelector('.tab-pane.active .expenses-items-wrapper');
     if (itemsWrap) {
       const isAll = currentTab === 'all';
       const activePhaseId = isAll ? null : currentTab;
@@ -1641,93 +1284,112 @@
     window.scrollTo({ top: scrollY, behavior: 'instant' });
   }
 
-  // --- Drag and Drop Row Reordering ---
-  function handleRowDragStart(e) {
-    if (e.target.closest('button, input, select, a, .badge, .tick-btn, .action-btns')) {
-      e.preventDefault();
-      return;
-    }
-    const tr = e.target.closest('tr');
-    if (!tr) return;
-    draggedItemId = tr.dataset.id;
-    draggedGroupTitle = tr.dataset.grouptitle || '';
-    tr.classList.add('is-dragging');
-    if (e.dataTransfer) {
-      e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('text/plain', draggedItemId);
-    }
-  }
-
-  function handleRowDragOver(e) {
-    e.preventDefault();
-    const tr = e.target.closest('tr');
-    if (!tr || !draggedItemId || tr.dataset.id === draggedItemId) return;
-    if ((tr.dataset.grouptitle || '') !== draggedGroupTitle) return;
-
-    if (e.dataTransfer) {
-      e.dataTransfer.dropEffect = 'move';
-    }
-
-    const rect = tr.getBoundingClientRect();
-    const midY = rect.top + rect.height / 2;
-    if (e.clientY < midY) {
-      tr.classList.remove('drop-below');
-      tr.classList.add('drop-above');
-    } else {
-      tr.classList.remove('drop-above');
-      tr.classList.add('drop-below');
-    }
-  }
-
-  function handleRowDragLeave(e) {
-    const tr = e.target.closest('tr');
-    if (tr) {
-      tr.classList.remove('drop-above', 'drop-below');
-    }
-  }
-
-  function handleRowDrop(e) {
-    e.preventDefault();
-    const targetTr = e.target.closest('tr');
-    if (!targetTr || !draggedItemId || targetTr.dataset.id === draggedItemId) return;
-    if ((targetTr.dataset.grouptitle || '') !== draggedGroupTitle) return;
-
-    const isBefore = targetTr.classList.contains('drop-above');
-    targetTr.classList.remove('drop-above', 'drop-below');
-
-    const sourceId = draggedItemId;
-    const targetId = targetTr.dataset.id;
-
-    const sourceIdx = appData.expenses.findIndex(e => e.id === sourceId);
-    if (sourceIdx === -1) return;
-    const [movedItem] = appData.expenses.splice(sourceIdx, 1);
-
-    const newTargetIdx = appData.expenses.findIndex(e => e.id === targetId);
-    if (newTargetIdx === -1) return;
-
-    pushHistoryState(`Susun turutan '${movedItem.description}'`);
-
-    const insertIdx = isBefore ? newTargetIdx : newTargetIdx + 1;
-    appData.expenses.splice(insertIdx, 0, movedItem);
-
-    const groupKey = movedItem.groupKey || getStandardGroupKey(movedItem.groupTitle || '', movedItem);
-    lastActiveGroupKey = groupKey;
-    expandedGroupCardIds.add('card-' + groupKey);
-
+  // --- Status terus dari senarai ---
+  function setExpenseStatus(id, status) {
+    const item = appData.expenses.find(e => e.id === id);
+    if (!item || item.status === status) return;
+    if (status === 'Selesai' || (status === 'Belum' && item.status === 'Selesai')) { quickToggleStatus(id); return; }
+    pushHistoryState(`Tukar status '${item.description}'`);
+    item.status = status;
     saveData();
-    const scrollY = window.scrollY;
+    const y = window.scrollY;
     renderExpensesView();
-    window.scrollTo({ top: scrollY, behavior: 'instant' });
-
-    showToast(`✅ Susunan '${movedItem.description}' berjaya dikemaskini!`, 'success', true);
+    updateHeaderSummary();
+    renderMilestoneTracker();
+    window.scrollTo({ top: y, behavior: 'instant' });
+    const noAmount = status === 'Deposit' && !/deposit\s*\d+/i.test(item.notes || '');
+    showToast(noAmount ? `Ditukar ke Deposit. Tulis "deposit 500" dalam catatan supaya bakinya dikira.` : `Status '${item.description}' dikemas kini.`, 'success', true);
   }
 
-  function handleRowDragEnd(e) {
-    document.querySelectorAll('.draggable-row').forEach(row => {
-      row.classList.remove('is-dragging', 'drop-above', 'drop-below');
+  function setExpenseSort(v) {
+    expenseSort = v;
+    renderExpensesView();
+  }
+
+  // --- Tarik dan susun: tetikus, sentuhan dan papan kekunci ---
+  // Susunan baharu mengisi slot asal item yang kelihatan, jadi item yang ditapis tidak terusik.
+  function commitOrder(list, label) {
+    if (list.dataset.sortable === 'items') {
+      const ids = [...list.children].map(r => r.dataset.id);
+      const set = new Set(ids);
+      const slots = [];
+      appData.expenses.forEach((e, i) => { if (set.has(e.id)) slots.push(i); });
+      if (slots.every((s, k) => appData.expenses[s].id === ids[k])) return;
+      pushHistoryState(label);
+      const byId = new Map(appData.expenses.map(e => [e.id, e]));
+      slots.forEach((s, k) => { appData.expenses[s] = byId.get(ids[k]); });
+    } else {
+      const ctx = list.dataset.ctx;
+      const seen = [...list.children].map(c => c.dataset.title);
+      const inCtx = appData.expenses.filter(e => ctx === 'all' || e.phase === ctx).map(e => e.groupTitle || '✨ Lain-lain Persiapan');
+      const full = [...new Set(inCtx)].sort((a, b) => getGroupOrderScore(a, ctx) - getGroupOrderScore(b, ctx));
+      const slots = full.map((t, i) => seen.includes(t) ? i : -1).filter(i => i >= 0);
+      if (slots.every((s, k) => full[s] === seen[k])) return;
+      pushHistoryState(label);
+      slots.forEach((s, k) => { full[s] = seen[k]; });
+      appData.groupOrder = { ...(appData.groupOrder || {}), [ctx]: full };
+    }
+    saveData();
+    showToast('Susunan disimpan.', 'success', true);
+  }
+
+  function initSorting() {
+    let drag = null, raf = 0;
+    const place = () => {
+      const { el, list } = drag;
+      for (const sib of list.children) {
+        if (sib === el) continue;
+        const r = sib.getBoundingClientRect(), mid = r.top + r.height / 2;
+        const before = sib.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING;
+        if (before && drag.y > mid) { sib.after(el); drag.moved = true; }
+        else if (!before && drag.y < mid) { sib.before(el); drag.moved = true; break; }
+      }
+    };
+    const tick = () => {
+      if (!drag) return;
+      const edge = 110, v = drag.y < edge ? -9 : drag.y > innerHeight - 70 ? 9 : 0;
+      if (v) { window.scrollBy(0, v); place(); }
+      raf = requestAnimationFrame(tick);
+    };
+    const end = commit => {
+      if (!drag) return;
+      const { el, list, label, home } = drag;
+      cancelAnimationFrame(raf);
+      el.classList.remove('dragging');
+      list.classList.remove('sorting');
+      document.body.classList.remove('is-sorting');
+      if (commit && drag.moved) commitOrder(list, label);
+      else if (!commit) home ? home.before(el) : list.append(el);
+      drag = null;
+    };
+    const label = el => el.dataset.title ? `Susun ${cleanTitle(el.dataset.title)}` : `Susun ${el.querySelector('.t-name b')?.textContent || 'item'}`;
+
+    document.addEventListener('pointerdown', e => {
+      const grip = e.target.closest('[data-grip]');
+      if (!grip || e.button > 0 || drag) return;
+      const el = grip.closest('tr, .group-card'), list = el.parentElement;
+      e.preventDefault();
+      drag = { el, list, id: e.pointerId, y: e.clientY, moved: false, label: label(el), home: el.nextElementSibling };
+      list.classList.add('sorting');
+      document.body.classList.add('is-sorting');
+      el.classList.add('dragging');
+      if (list.dataset.sortable === 'groups') window.scrollBy(0, el.getBoundingClientRect().top + 26 - e.clientY);
+      raf = requestAnimationFrame(tick);
     });
-    draggedItemId = null;
-    draggedGroupTitle = null;
+    document.addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id) { drag.y = e.clientY; place(); } });
+    document.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) end(true); });
+    document.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) end(false); });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') return end(false);
+      const grip = e.target.closest?.('[data-grip]');
+      if (!grip || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+      e.preventDefault();
+      const el = grip.closest('tr, .group-card'), sib = e.key === 'ArrowUp' ? el.previousElementSibling : el.nextElementSibling;
+      if (!sib) return;
+      e.key === 'ArrowUp' ? sib.before(el) : sib.after(el);
+      commitOrder(el.parentElement, label(el));
+      grip.focus();
+    });
   }
 
   function moveExpenseItem(expenseId, direction) {
@@ -1902,16 +1564,8 @@
 
     if (receipts.length === 0) {
       container.innerHTML = `
-        <div style="background:white; border:1px solid var(--border-color); border-radius:var(--radius-lg); padding:60px 20px; text-align:center; color:var(--text-muted); margin-bottom:24px;">
-          <div style="font-size:3.5rem; margin-bottom:12px;">📁</div>
-          <h3 style="color:var(--text-dark); margin-bottom:6px; font-family:var(--font-serif); font-size:1.3rem;">Peti Resit & Dokumen Masih Kosong</h3>
-          <p style="font-size:0.9rem; max-width:520px; margin:0 auto 20px; line-height:1.5;">
-            Simpan semua bukti bayaran deposit katering, tempahan dewan, busana pengantin, dan dokumen akad nikah di sini untuk memudahkan rujukan bila-bila masa.
-          </p>
-          <button class="btn btn-primary" onclick="window.dashboardApp.promptUploadGeneralReceipt()">
-            📷 Muat Naik Resit Pertama
-          </button>
-        </div>
+        <div class="empty"><h3>Belum ada resit</h3><p>Simpan resit deposit, invois katering atau dewan dan dokumen nikah di sini. Fail disimpan dalam peranti ini sahaja.</p>
+        <button class="btn btn-primary" onclick="window.dashboardApp.promptUploadGeneralReceipt()">Muat naik resit pertama</button></div>
       `;
       return;
     }
@@ -1943,17 +1597,17 @@
               ${r.amount ? formatRM(r.amount) : '-'}
             </div>
             <div style="font-size:0.74rem; color:var(--text-muted); margin-bottom:12px;">
-              📎 ${escapeHtml(r.fileName || 'fail')} • ${formatFileSize(r.fileSize)}
+              ${escapeHtml(r.fileName || 'fail')} • ${formatFileSize(r.fileSize)}
             </div>
             <div style="display:flex; gap:6px; margin-top:auto;">
               <button class="btn btn-outline btn-sm" style="flex:1;" onclick="window.dashboardApp.openReceiptModal('${r.id}')">
-                👁️ Lihat
+                Lihat
               </button>
               <a href="${r.fileData}" download="${r.fileName || 'resit.jpg'}" class="btn btn-outline btn-sm" style="padding:4px 10px;" title="Muat Turun">
-                ⬇️
+                Simpan
               </a>
               <button class="btn btn-outline btn-sm" style="color:#ef4444; padding:4px 10px;" onclick="window.dashboardApp.deleteReceiptForExpense('${r.id}')" title="Padam">
-                🗑️
+                Padam
               </button>
             </div>
           </div>
@@ -2094,10 +1748,10 @@
     const elGstPending = document.getElementById('gst-kpi-pending');
 
     if (elGstTotal) elGstTotal.textContent = stats.totalGuests;
-    if (elGstPax) elGstPax.textContent = `${stats.totalPax} Pax`;
-    if (elGstConfirmed) elGstConfirmed.textContent = `${stats.confirmedPax} Pax`;
-    if (elGstDeclined) elGstDeclined.textContent = `${stats.declinedPax} Pax`;
-    if (elGstPending) elGstPending.textContent = `${stats.pendingPax} Pax`;
+    if (elGstPax) elGstPax.textContent = stats.totalPax;
+    if (elGstConfirmed) elGstConfirmed.textContent = stats.confirmedPax;
+    if (elGstDeclined) elGstDeclined.textContent = stats.declinedPax;
+    if (elGstPending) elGstPending.textContent = stats.pendingPax;
 
     // Filter guests
     let filtered = appData.guests.filter(g => {
@@ -2134,65 +1788,28 @@
     if (filtered.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="8" style="text-align:center; padding: 40px; color:var(--text-muted);">
-            <div style="font-size: 2rem; margin-bottom: 8px;">👥</div>
-            <p style="font-weight:600;">Tiada rekod jemputan tetamu dijumpai.</p>
-            <p style="font-size:0.8rem; margin-top:4px;">Gunakan butang "+ Tambah Tetamu" untuk memasukkan senarai baru.</p>
-          </td>
+          <td colspan="7" class="empty">Tiada tetamu dijumpai. Cuba tukar carian atau tapisan.</td>
         </tr>
       `;
       return;
     }
 
     tbody.innerHTML = filtered.map((g, idx) => {
-      const isLelaki = g.side === 'Lelaki';
-      const sideBadge = isLelaki 
-        ? `<span class="badge badge-pihak-lelaki">Majlis Lelaki</span>` 
-        : `<span class="badge badge-pihak-perempuan">Majlis Perempuan</span>`;
-
-      const kadSent = g.kad && g.kad.toLowerCase().includes('sudah');
-      const kadBadge = kadSent
-        ? `<span class="badge badge-completed" style="cursor:pointer;" onclick="window.dashboardApp.quickToggleKad('${g.id}')">✉️ Sudah Hantar</span>`
-        : `<span class="badge badge-pending" style="cursor:pointer;" onclick="window.dashboardApp.quickToggleKad('${g.id}')">⏳ Belum Hantar</span>`;
-
-      let attClass = 'rsvp-pasti';
-      if (g.attendance === 'Akan Hadir' || g.attendance === 'Hadir') attClass = 'rsvp-hadir';
-      if (g.attendance === 'Tidak Hadir') attClass = 'rsvp-tidak';
-
+      const sent = (g.kad || '').toLowerCase().includes('sudah');
+      const cls = g.attendance === 'Akan Hadir' || g.attendance === 'Hadir' ? 'rsvp-hadir' : g.attendance === 'Tidak Hadir' ? 'rsvp-tidak' : 'rsvp-pasti';
+      const opt = (v, t) => `<option value="${v}" ${g.attendance === v ? 'selected' : ''}>${t}</option>`;
       return `
         <tr data-id="${g.id}">
-          <td style="color:var(--text-muted); font-size:0.8rem; font-weight:600;">${idx + 1}</td>
-          <td>
-            <div style="font-weight:700; color:var(--text-dark);">${escapeHtml(g.nama)}</div>
-            ${g.notes ? `<div style="font-size:0.75rem; color:var(--text-muted);">📝 ${escapeHtml(g.notes)}</div>` : ''}
-          </td>
-          <td>
-            <span style="display:inline-flex; align-items:center; gap:6px; font-weight:700; font-size:0.95rem; color:var(--primary); background:var(--primary-light); padding:2px 10px; border-radius:var(--radius-full);">
-              👤 ${g.pax} Pax
-            </span>
-          </td>
-          <td>${sideBadge}</td>
-          <td>
-            <span class="tag-pill" style="font-size:0.75rem;">${escapeHtml(g.group || 'Keluarga / Sahabat')}</span>
-          </td>
-          <td>${kadBadge}</td>
-          <td>
-            <select class="rsvp-select ${attClass}" onchange="window.dashboardApp.updateGuestAttendance('${g.id}', this.value)">
-              <option value="Belum Pasti" ${g.attendance === 'Belum Pasti' ? 'selected' : ''}>❓ Belum Pasti</option>
-              <option value="Akan Hadir" ${g.attendance === 'Akan Hadir' ? 'selected' : ''}>✅ Sah Hadir</option>
-              <option value="Tidak Hadir" ${g.attendance === 'Tidak Hadir' ? 'selected' : ''}>❌ Tidak Hadir</option>
-              <option value="Hadir" ${g.attendance === 'Hadir' ? 'selected' : ''}>🎉 Hadir Hari Majlis</option>
-            </select>
-          </td>
-          <td>
-            <div class="action-btns">
-              <button class="icon-btn icon-edit" title="Kemaskini Tetamu" onclick="window.dashboardApp.openEditGuestModal('${g.id}')">
-                ✏️
-              </button>
-              <button class="icon-btn icon-delete" title="Padam Tetamu" onclick="window.dashboardApp.deleteGuest('${g.id}')">
-                🗑️
-              </button>
-            </div>
+          <td class="g-no">${idx + 1}</td>
+          <td class="t-name"><b>${escapeHtml(g.nama)}</b><small>${escapeHtml(g.group || 'Keluarga / Sahabat')}</small>${g.notes ? `<small class="note">📝 ${escapeHtml(g.notes)}</small>` : ''}</td>
+          <td class="g-pax">${escapeHtml(g.pax)}<span> pax</span></td>
+          <td class="g-side">${g.side === 'Lelaki' ? '🤵 Lelaki' : '👰 Perempuan'}</td>
+          <td class="g-kad"><button type="button" class="kad ${sent ? 'sent' : ''}" aria-pressed="${sent}" onclick="window.dashboardApp.quickToggleKad('${g.id}')">${sent ? '💌 Sudah hantar' : '⏳ Belum hantar'}</button></td>
+          <td class="g-att"><select aria-label="Kehadiran ${escapeHtml(g.nama)}" class="rsvp-select ${cls}" onchange="window.dashboardApp.updateGuestAttendance('${g.id}', this.value)">
+            ${opt('Belum Pasti', '❓ Belum pasti')}${opt('Akan Hadir', '✅ Sah hadir')}${opt('Tidak Hadir', '❌ Tidak hadir')}${opt('Hadir', '🎉 Hadir hari majlis')}</select></td>
+          <td class="t-act">
+            <button type="button" class="ib" aria-label="Ubah ${escapeHtml(g.nama)}" title="Ubah" onclick="window.dashboardApp.openEditGuestModal('${g.id}')">✏️</button>
+            <button type="button" class="ib" aria-label="Padam ${escapeHtml(g.nama)}" title="Padam" onclick="window.dashboardApp.deleteGuest('${g.id}')">🗑️</button>
           </td>
         </tr>
       `;
@@ -2220,7 +1837,7 @@
 
     const groupArr = Array.from(allGroups);
     select.innerHTML = groupArr.map(g => `
-      <option value="${escapeHtml(g)}" ${g === selectedTitle ? 'selected' : ''}>${escapeHtml(g)}</option>
+      <option value="${escapeHtml(g)}" ${g === selectedTitle ? 'selected' : ''}>${escapeHtml(cleanTitle(g))}</option>
     `).join('');
 
     if (selectedTitle && groupArr.includes(selectedTitle)) {
@@ -2294,7 +1911,7 @@
     openAddExpenseModal(targetPhase);
 
     if (presetGroupTitle) {
-      document.getElementById('expense-modal-title').textContent = `Tambah Item: ${presetGroupTitle}`;
+      document.getElementById('expense-modal-title').textContent = `Tambah item: ${cleanTitle(presetGroupTitle)}`;
       const submitBtn = document.querySelector('#expense-form button[type="submit"]');
       if (submitBtn) submitBtn.textContent = 'Simpan Item';
       populateGroupTitleOptions(presetGroupTitle, targetPhase);
@@ -2304,7 +1921,7 @@
       const banner = document.getElementById('modal-group-preset-banner');
       if (banner) {
         banner.style.display = 'flex';
-        document.getElementById('modal-group-preset-name').textContent = presetGroupTitle;
+        document.getElementById('modal-group-preset-name').textContent = cleanTitle(presetGroupTitle);
       }
     }
 
@@ -2557,7 +2174,7 @@
 
         if (rowEl) {
           const rect = rowEl.getBoundingClientRect();
-          const headerHeight = 90; // Ketinggian sticky header
+          const headerHeight = 70; // Ketinggian sticky header
           const isRowInView = (rect.top >= headerHeight && rect.bottom <= window.innerHeight - 30);
 
           // Hanya lakukan scroll jika baris item terkeluar daripada pandangan skrin pengguna
@@ -2582,7 +2199,7 @@
           }, 3500);
         } else if (cardEl) {
           const cRect = cardEl.getBoundingClientRect();
-          const headerHeight = 90;
+          const headerHeight = 70;
           if (cRect.top < headerHeight || cRect.bottom > window.innerHeight) {
             const cTop = window.scrollY + cRect.top - 80;
             window.scrollTo({ top: Math.max(0, cTop), behavior: 'smooth' });
@@ -2758,6 +2375,9 @@
   // --- Charts Rendering (Chart.js) ---
   function renderCharts() {
     if (typeof Chart === 'undefined') return;
+    Chart.defaults.font.family = 'Figtree, system-ui, sans-serif';
+    Chart.defaults.font.size = 14;
+    Chart.defaults.color = '#5e3a48';
 
     const phaseLabels = appData.phases.map(p => p.title);
     const phaseBudget = appData.phases.map(p => {
@@ -2782,16 +2402,16 @@
             {
               label: 'Anggaran Bajet (RM)',
               data: phaseBudget,
-              backgroundColor: 'rgba(198, 147, 75, 0.65)',
-              borderColor: '#c6934b',
+              backgroundColor: '#e6bcc9',
+              borderColor: '#e6bcc9',
               borderWidth: 1.5,
               borderRadius: 6
             },
             {
               label: 'Sebenar / Dibelanjakan (RM)',
               data: phaseActual,
-              backgroundColor: 'rgba(158, 42, 75, 0.75)',
-              borderColor: '#9e2a4b',
+              backgroundColor: '#8a4d62',
+              borderColor: '#8a4d62',
               borderWidth: 1.5,
               borderRadius: 6
             }
@@ -2837,7 +2457,7 @@
           labels: ['Pihak Lelaki', 'Pihak Perempuan', 'Kongsi Bersama'],
           datasets: [{
             data: [pihakSums.Lelaki, pihakSums.Perempuan, pihakSums.Kongsi],
-            backgroundColor: ['#3b82f6', '#ec4899', '#8b5cf6'],
+            backgroundColor: ['#7a4156', '#d58ba2', '#a58bbd'],
             borderWidth: 2,
             borderColor: '#ffffff'
           }]
@@ -2867,7 +2487,7 @@
           labels: ['Sah Hadir', 'Tidak Hadir', 'Belum Pasti'],
           datasets: [{
             data: [stats.confirmedPax, stats.declinedPax, stats.pendingPax],
-            backgroundColor: ['#10b981', '#f43f5e', '#f59e0b'],
+            backgroundColor: ['#6d8a6b', '#7a4156', '#e6bcc9'],
             borderWidth: 2,
             borderColor: '#ffffff'
           }]
@@ -2896,7 +2516,7 @@
           labels: ['Sudah Bayar', 'Baki Belum Bayar'],
           datasets: [{
             data: [stats.totalPaid, stats.balanceToPay],
-            backgroundColor: ['#10b981', '#f43f5e'],
+            backgroundColor: ['#6d8a6b', '#e6bcc9'],
             borderWidth: 2,
             borderColor: '#ffffff'
           }]
@@ -3033,17 +2653,17 @@
 
     if (iconEl && labelEl) {
       if (status === 'syncing') {
-        iconEl.textContent = '🔄';
+        iconEl.dataset.state = 'syncing';
         labelEl.textContent = 'Menyimpan...';
       } else if (status === 'error') {
-        iconEl.textContent = '⚠️';
-        labelEl.textContent = 'Ralat Segerak';
+        iconEl.dataset.state = 'error';
+        labelEl.textContent = 'Segerak gagal';
       } else if (isConnected) {
-        iconEl.textContent = '🟢';
-        labelEl.textContent = 'Segerak: Aktif';
+        iconEl.dataset.state = 'on';
+        labelEl.textContent = 'Segerak aktif';
       } else {
-        iconEl.textContent = '☁️';
-        labelEl.textContent = 'Segerak Gist';
+        iconEl.dataset.state = 'off';
+        labelEl.textContent = 'Segerak telefon';
       }
     }
 
@@ -3437,6 +3057,19 @@
       });
     }
 
+    document.addEventListener('click', (e) => {
+      document.querySelectorAll('details.more[open]').forEach(d => {
+        if (!d.contains(e.target) || e.target.closest('.menu button')) d.open = false;
+      });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      document.querySelectorAll('details.more[open]').forEach(d => { d.open = false; });
+      document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));
+    });
+
+    initSorting();
+
     // Undo / Redo Header Buttons
     const btnUndo = document.getElementById('btn-undo-header');
     if (btnUndo) {
@@ -3495,6 +3128,7 @@
     switchTab,
     setPartyFilter,
     setCategoryFilter,
+    clearExpenseFilters,
     expandAllGroups,
     toggleGroupCard,
     setViewMode,
@@ -3526,11 +3160,8 @@
     openReceiptModal,
     deleteReceiptForExpense,
     promptUploadGeneralReceipt,
-    handleRowDragStart,
-    handleRowDragOver,
-    handleRowDragLeave,
-    handleRowDrop,
-    handleRowDragEnd,
+    setExpenseStatus,
+    setExpenseSort,
     moveExpenseItem,
     undoLastAction,
     redoLastAction
