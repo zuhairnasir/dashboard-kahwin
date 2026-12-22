@@ -669,11 +669,10 @@
       unpaid = val;
     }
 
-    // Kos bersama: setiap pihak boleh tanda bahagian masing-masing sudah dibayar
-    if (!isPaid && isShared(item) && (item.bayarL || item.bayarP)) {
-      const s = splitShare(item, val);
-      paid = (item.bayarL ? s.Lelaki : 0) + (item.bayarP ? s.Perempuan : 0);
-      unpaid = Math.max(0, val - paid);
+    // Kos bersama: kira daripada bayaran sebenar setiap pihak jika ada dicatat
+    if (!isPaid && isShared(item) && traced(item)) {
+      paid = sidePaid(item, 'Lelaki', val) + sidePaid(item, 'Perempuan', val);
+      unpaid = Math.max(0, Math.round((val - paid) * 100) / 100);
     }
 
     return { budget, actual, val, paid, unpaid, isPaid };
@@ -689,7 +688,15 @@
     const L = Math.round(amount * sharePct(item)) / 100;
     return { Lelaki: L, Perempuan: Math.round((amount - L) * 100) / 100 };
   }
+  // bayarL/bayarP: bahagian sudah lunas. dahL/dahP: RM yang sudah dibayar setakat ini.
   const halfPaid = (item, side) => item.status === 'Selesai' || !!(side === 'Lelaki' ? item.bayarL : item.bayarP);
+  const traced = item => !!(item.bayarL || item.bayarP || Number(item.dahL) > 0 || Number(item.dahP) > 0);
+  function sidePaid(item, side, val) {
+    const share = splitShare(item, val)[side];
+    return halfPaid(item, side) ? share : Math.min(share, Number(side === 'Lelaki' ? item.dahL : item.dahP) || 0);
+  }
+  const sidePct = (item, side) => side === 'Lelaki' ? sharePct(item) : 100 - sharePct(item);
+  const formatPct = n => (Math.round(n * 10) / 10) + '%';
   // Jumlah satu item untuk satu pihak sahaja. Tanpa pihak: jumlah penuh.
   function amountsFor(item, side) {
     const a = getItemAmounts(item);
@@ -697,10 +704,10 @@
     if (!isShared(item)) return { ...a, budget: 0, actual: 0, val: 0, paid: 0, unpaid: 0 };
     const part = n => splitShare(item, n)[side];
     const val = part(a.val);
-    const paid = item.bayarL || item.bayarP || a.isPaid ? (halfPaid(item, side) ? val : 0) : part(a.paid);
+    const paid = traced(item) || a.isPaid ? sidePaid(item, side, a.val) : part(a.paid);
     return { ...a, budget: part(a.budget), actual: part(a.actual), val, paid, unpaid: Math.max(0, Math.round((val - paid) * 100) / 100) };
   }
-  const inParty = (item, side) => side === 'all' || (side === 'Kongsi' ? isShared(item) : item.pihak === side || isShared(item));
+  const inParty = (item, side) => side === 'all' || (side === 'Kongsi' ? isShared(item) : item.pihak === side || (isShared(item) && sidePct(item, side) > 0));
 
   // --- Master KPI Calculations ---
   function calculateMasterStats() {
@@ -1175,7 +1182,7 @@
     return items.map(item => {
       const { budget, actual, val, paid, unpaid, isPaid } = amountsFor(item, activePihakFilter);
       const full = getItemAmounts(item).val;
-      const shared = isShared(item) && full > 0;
+      const shared = isShared(item);
       const parts = shared ? splitShare(item, full) : null;
       const isDeposit = item.status === 'Deposit';
       const p = PARTY[item.pihak] || PARTY.Kongsi;
@@ -1187,11 +1194,12 @@
           <td class="t-grip">${expenseSort === 'manual' ? `<button type="button" class="grip" data-grip aria-label="Susun ${name}. Guna anak panah atas dan bawah.">⠿</button>` : ''}</td>
           <td class="t-tick"><button type="button" class="tick-btn ${isPaid ? 'ticked' : ''}" aria-pressed="${isPaid}" aria-label="${isPaid ? 'Tandakan belum' : 'Tandakan siap'}: ${name}" onclick="${api}.quickToggleStatus('${item.id}')"></button></td>
           <td class="t-name"><b>${name}</b>${showGroupInRow ? `<small>${groupIcon(item.groupTitle)} ${escapeHtml(cleanTitle(item.groupTitle || item.category))}</small>` : ''}${item.notes ? `<small class="note">📝 ${escapeHtml(item.notes)}</small>` : ''}${shared ? `<span class="split">${['Lelaki', 'Perempuan'].map(side => {
-            const ok = halfPaid(item, side);
-            return `<button type="button" class="half ${ok ? 'ok' : ''}" aria-pressed="${ok}" aria-label="Bahagian ${side.toLowerCase()} ${formatRM(parts[side])}, ${ok ? 'sudah bayar' : 'belum bayar'}: ${name}" onclick="${api}.toggleHalfPaid('${item.id}', '${side}')">${PARTY[side].icon} ${formatNum(parts[side])} <em>${ok ? '✅ dah bayar' : '⏳ belum'}</em></button>`;
+            const ok = halfPaid(item, side), dah = sidePaid(item, side, full), pct = formatPct(sidePct(item, side));
+            const state = ok ? '✅ lunas' : dah > 0 ? `🟣 dah ${formatNum(dah)}` : '⏳ belum';
+            return `<button type="button" class="half ${ok ? 'ok' : dah > 0 ? 'some' : ''}" aria-pressed="${ok}" aria-label="Bahagian ${side.toLowerCase()} ${pct}, ${formatRM(parts[side])}, ${ok ? 'sudah bayar' : dah > 0 ? 'sudah bayar ' + formatRM(dah) : 'belum bayar'}: ${name}" onclick="${api}.toggleHalfPaid('${item.id}', '${side}')"><span>${PARTY[side].icon} ${pct}</span><b>${full > 0 ? formatNum(parts[side]) : '-'}</b><em>${state}</em></button>`;
           }).join('')}</span>` : ''}</td>
           ${isAll ? `<td class="t-phase">${PHASE_ICON[item.phase] || ''} ${escapeHtml((EVENTS.find(e => e.id === item.phase) || {}).title || item.phaseTitle || '')}</td>` : ''}
-          <td class="t-party">${p.icon} ${p.label}</td>
+          <td class="t-party">${p.icon} ${p.label}${shared ? `<button type="button" class="split-edit" onclick="${api}.openSplit('${item.id}')" aria-label="Bahagi kos ${name}">⚖️ Bahagi</button>` : ''}</td>
           <td class="num t-bud">${budget > 0 ? formatNum(budget) : '-'}</td>
           <td class="num t-cost ${actual > budget && budget > 0 ? 'over' : actual > 0 || isPaid ? '' : 'est'}">${formatNum(val)}${actual === 0 && val > 0 && !isPaid ? '<small>anggaran</small>' : ''}${shared && val !== full ? `<small>dari ${formatNum(full)}</small>` : ''}</td>
           <td class="t-stat"><select class="stat ${st}" aria-label="Status ${name}" onchange="${api}.setExpenseStatus('${item.id}', this.value)">
@@ -1383,6 +1391,8 @@
     const wasDone = item.status === 'Selesai';
     item.bayarL = now.Lelaki;
     item.bayarP = now.Perempuan;
+    if (side === 'Lelaki' && item.dahL) item.dahL = 0;
+    if (side === 'Perempuan' && item.dahP) item.dahP = 0;
     if (now.Lelaki && now.Perempuan) {
       item.status = 'Selesai';
       if (!Number(item.actual) && item.budget > 0) item.actual = item.budget;
@@ -1394,6 +1404,91 @@
     renderMilestoneTracker();
     window.scrollTo({ top: y, behavior: 'instant' });
     showToast(now.Lelaki && now.Perempuan ? `'${item.description}' sudah dibayar penuh ✅` : `Bahagian ${who} '${item.description}': ${now[side] ? 'sudah bayar' : 'belum bayar'}.`, 'success', true);
+  }
+
+  // ---- Tetingkap "Bahagi kos" ----
+  let splitId = null;
+  let splitPctL = 50;
+  const el = id => document.getElementById(id);
+  const num = id => Math.max(0, parseFloat(el(id).value) || 0);
+  const money = n => n ? String(Math.round(n * 100) / 100) : '';
+
+  function openSplit(id) {
+    const item = appData.expenses.find(e => e.id === id);
+    if (!item) return;
+    splitId = id;
+    splitPctL = sharePct(item);
+    const { val } = getItemAmounts(item);
+    el('split-name').textContent = item.description;
+    el('split-total').value = money(val);
+    el('split-paid-l').value = money(sidePaid(item, 'Lelaki', val));
+    el('split-paid-p').value = money(sidePaid(item, 'Perempuan', val));
+    paintSplit();
+    openModal('split-modal');
+  }
+
+  function paintSplit(skip) {
+    const total = num('split-total'), s = splitShare({ bahagiL: splitPctL }, total);
+    const set = (id, v) => { if (id !== skip) el(id).value = v; };
+    const round = n => String(Math.round(n * 100) / 100);
+    set('split-pct-l', round(splitPctL)); set('split-pct-p', round(100 - splitPctL));
+    set('split-rm-l', total ? round(s.Lelaki) : ''); set('split-rm-p', total ? round(s.Perempuan) : '');
+    ['l', 'p'].forEach(k => { el('split-rm-' + k).disabled = !total; });
+    document.querySelectorAll('#split-presets button').forEach(b => b.setAttribute('aria-pressed', Math.abs(Number(b.dataset.l) - splitPctL) < 0.005));
+    [['l', s.Lelaki], ['p', s.Perempuan]].forEach(([k, share]) => {
+      const left = Math.round((share - num('split-paid-' + k)) * 100) / 100;
+      el('split-left-' + k).textContent = !total ? 'Isi jumlah kos dahulu' : left > 0 ? `Baki ${formatRM(left)}` : left < 0 ? `Terlebih ${formatRM(-left)}` : '✅ Lunas';
+    });
+  }
+
+  function handleSplitInput(ev) {
+    const id = ev.target.id, total = num('split-total');
+    const clamp = n => Math.min(100, Math.max(0, n));
+    if (id === 'split-pct-l') splitPctL = clamp(num(id));
+    else if (id === 'split-pct-p') splitPctL = 100 - clamp(num(id));
+    else if (id === 'split-rm-l' && total) splitPctL = clamp(num(id) / total * 100);
+    else if (id === 'split-rm-p' && total) splitPctL = 100 - clamp(num(id) / total * 100);
+    paintSplit(id);
+  }
+
+  function saveSplit(ev) {
+    ev.preventDefault();
+    const item = appData.expenses.find(e => e.id === splitId);
+    if (!item) { closeModal('split-modal'); return; }
+    pushHistoryState(`Bahagi kos '${item.description}'`);
+    const total = num('split-total'), before = getItemAmounts(item).val;
+    if (Math.abs(total - before) > 0.004) { item.actual = total; if (!total) item.budget = 0; }
+    item.bahagiL = Math.round(splitPctL * 1e6) / 1e6;
+    if (total > 0) {
+      const s = splitShare(item, total);
+      const full = { L: num('split-paid-l') >= s.Lelaki - 0.004, P: num('split-paid-p') >= s.Perempuan - 0.004 };
+      item.bayarL = full.L && s.Lelaki > 0; item.bayarP = full.P && s.Perempuan > 0;
+      item.dahL = full.L ? 0 : num('split-paid-l'); item.dahP = full.P ? 0 : num('split-paid-p');
+      if (full.L && full.P) item.status = 'Selesai';
+      else if (item.status === 'Selesai') item.status = 'Belum';
+    }
+    saveData();
+    closeModal('split-modal');
+    const y = window.scrollY;
+    renderExpensesView();
+    updateHeaderSummary();
+    renderMilestoneTracker();
+    window.scrollTo({ top: y, behavior: 'instant' });
+    showToast(`Pembahagian '${item.description}' disimpan ✅`, 'success', true);
+  }
+
+  function initSplit() {
+    el('split-form').addEventListener('input', handleSplitInput);
+    el('split-form').addEventListener('submit', saveSplit);
+    el('split-form').addEventListener('click', ev => {
+      const b = ev.target.closest('[data-l], [data-full]');
+      if (!b) return;
+      if (b.dataset.l) splitPctL = Number(b.dataset.l);
+      else el('split-paid-' + b.dataset.full).value = el('split-rm-' + b.dataset.full).value;
+      paintSplit();
+    });
+    // Kemas format nombor selepas selesai menaip
+    el('split-form').addEventListener('change', () => paintSplit());
   }
 
   // Borang: tunjuk pembahagian hanya untuk kos bersama
@@ -3162,7 +3257,7 @@
         const t = cost(list);
         return `<tbody><tr class="g"><td colspan="3">${e(cleanTitle(title))}</td>${nums(t)}<td>${t.done}/${list.length} siap</td></tr>` + list.map(i => {
           const a = getItemAmounts(i);
-          return `<tr><td class="box">${a.isPaid ? '☑' : '☐'}</td><td>${e(i.description)}${i.notes ? `<small>${e(i.notes)}</small>` : ''}</td><td>${PARTY[partyOf(i)].label}${isShared(i) && a.val ? ['Lelaki', 'Perempuan'].map(w => `<small>${w} ${formatNum(splitShare(i, a.val)[w])}${halfPaid(i, w) ? ' ☑' : ''}</small>`).join('') : ''}</td><td class="n">${a.budget ? formatNum(a.budget) : '-'}</td><td class="n">${a.val ? formatNum(a.val) : '-'}</td><td class="n">${a.paid ? formatNum(a.paid) : '-'}</td><td class="n">${a.unpaid ? formatNum(a.unpaid) : '-'}</td><td>${a.isPaid ? 'Selesai' : i.status === 'Deposit' ? 'Deposit' : 'Belum'}</td></tr>`;
+          return `<tr><td class="box">${a.isPaid ? '☑' : '☐'}</td><td>${e(i.description)}${i.notes ? `<small>${e(i.notes)}</small>` : ''}</td><td>${PARTY[partyOf(i)].label}${isShared(i) ? ['Lelaki', 'Perempuan'].map(w => `<small>${w} ${formatPct(sidePct(i, w))}${a.val ? ' = ' + formatNum(splitShare(i, a.val)[w]) + (halfPaid(i, w) ? ', lunas' : sidePaid(i, w, a.val) > 0 ? ', dah ' + formatNum(sidePaid(i, w, a.val)) : '') : ''}</small>`).join('') : ''}</td><td class="n">${a.budget ? formatNum(a.budget) : '-'}</td><td class="n">${a.val ? formatNum(a.val) : '-'}</td><td class="n">${a.paid ? formatNum(a.paid) : '-'}</td><td class="n">${a.unpaid ? formatNum(a.unpaid) : '-'}</td><td>${a.isPaid ? 'Selesai' : i.status === 'Deposit' ? 'Deposit' : 'Belum'}</td></tr>`;
         }).join('') + '</tbody>';
       }).join('');
       return `<section><h2>Belanja: ${ev.title}</h2><p class="sub">${ev.date}, ${ev.venue}</p>
@@ -3307,6 +3402,7 @@
 
     initSorting();
     initJumpBar();
+    initSplit();
     window.addEventListener('beforeprint', buildPrint);
     window.addEventListener('afterprint', () => { document.getElementById('print-root').innerHTML = ''; });
 
@@ -3359,6 +3455,7 @@
   }
 
   window.dashboardApp = {
+    openSplit,
     toggleHalfPaid,
     updateSplitPreview,
     switchTab,

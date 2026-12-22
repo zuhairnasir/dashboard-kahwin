@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#ffffff">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Yeseva+One&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=7.6">
+  <link rel="stylesheet" href="css/style.css?v=7.7">
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body data-view="expenses">
@@ -161,7 +161,7 @@
             <div class="form-group">
               <label class="form-label" for="modal-exp-pihak">Pihak Penanggung *</label>
               <select class="form-control" id="modal-exp-pihak" required>
-                <option value="Kongsi">Kongsi Bersama (bahagi dua)</option>
+                <option value="Kongsi">Kongsi Bersama</option>
                 <option value="Lelaki">Pihak Lelaki</option>
                 <option value="Perempuan">Pihak Perempuan</option>
               </select>
@@ -243,6 +243,53 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-outline modal-cancel">Batal</button>
           <button type="submit" class="btn btn-primary">Simpan Perbelanjaan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Bahagi kos bersama -->
+  <div class="modal-overlay" id="split-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 class="modal-title">Bahagi kos</h3>
+        <button class="modal-close" type="button" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="split-form" novalidate>
+        <div class="modal-body">
+          <p class="split-item">🤝 <b id="split-name"></b></p>
+          <div class="form-group">
+            <label class="form-label" for="split-total">Jumlah kos (RM)</label>
+            <input type="number" class="form-control" id="split-total" min="0" step="any" inputmode="decimal" placeholder="0.00">
+          </div>
+          <p class="form-label" id="split-preset-label">Lelaki / Perempuan</p>
+          <div id="split-presets" role="group" aria-labelledby="split-preset-label"><button type="button" data-l="50">50/50</button><button type="button" data-l="30">30/70</button><button type="button" data-l="70">70/30</button><button type="button" data-l="40">40/60</button><button type="button" data-l="60">60/40</button></div>
+          <div class="split-sides">
+            <fieldset class="split-side">
+              <legend>🤵 Lelaki</legend>
+              <label for="split-pct-l">Bahagian (%)</label>
+              <input type="number" class="form-control" id="split-pct-l" min="0" max="100" step="any" inputmode="decimal">
+              <label for="split-rm-l">Bahagian (RM)</label>
+              <input type="number" class="form-control" id="split-rm-l" min="0" step="any" inputmode="decimal">
+              <label for="split-paid-l">Dah bayar (RM)</label>
+              <input type="number" class="form-control" id="split-paid-l" min="0" step="any" inputmode="decimal" placeholder="0.00">
+              <div class="split-foot"><output id="split-left-l"></output><button type="button" class="link" data-full="l">Bayar penuh</button></div>
+            </fieldset>
+            <fieldset class="split-side">
+              <legend>👰 Perempuan</legend>
+              <label for="split-pct-p">Bahagian (%)</label>
+              <input type="number" class="form-control" id="split-pct-p" min="0" max="100" step="any" inputmode="decimal">
+              <label for="split-rm-p">Bahagian (RM)</label>
+              <input type="number" class="form-control" id="split-rm-p" min="0" step="any" inputmode="decimal">
+              <label for="split-paid-p">Dah bayar (RM)</label>
+              <input type="number" class="form-control" id="split-paid-p" min="0" step="any" inputmode="decimal" placeholder="0.00">
+              <div class="split-foot"><output id="split-left-p"></output><button type="button" class="link" data-full="p">Bayar penuh</button></div>
+            </fieldset>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline modal-cancel">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan</button>
         </div>
       </form>
     </div>
@@ -450,10 +497,10 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Core Scripts -->
-  <script src="data/weddingData.js?v=7.6"></script>
-  <script src="data/tetamu.js?v=7.6"></script>
-  <script src="js/app.js?v=7.6"></script>
-  <script src="js/pelamin.js?v=7.6"></script>
-  <script src="js/homescreen.js?v=7.6"></script>
+  <script src="data/weddingData.js?v=7.7"></script>
+  <script src="data/tetamu.js?v=7.7"></script>
+  <script src="js/app.js?v=7.7"></script>
+  <script src="js/pelamin.js?v=7.7"></script>
+  <script src="js/homescreen.js?v=7.7"></script>
 </body>
 </html>
