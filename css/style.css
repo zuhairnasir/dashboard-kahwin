@@ -62,7 +62,7 @@ em, i { font-style: normal; }
 .nav-tab-btn:hover { color: var(--plum); }
 .nav-tab-btn.active { color: var(--plum); border-bottom-color: var(--mauve); }
 .nav-tab-btn span { font-weight: 500; font-size: 14px; color: var(--muted); margin-inline-start: 2px; }
-.bar-act { display: flex; align-items: center; }
+.bar-act { display: flex; align-items: center; } .bar-act button { white-space: nowrap; align-items: center; justify-content: center; }
 
 /* Pelamin */
 .hero { position: relative; overflow: hidden; height: 440px; background: #f2dde1 url(../assets/pelamin-kain.webp?v=2) center / auto 100% repeat-x; }
@@ -297,6 +297,7 @@ span.grip { cursor: default; }
   .guests td.empty { grid-column: 1 / -1; }
 }
 @media (max-width: 560px) {
+  .bar-act button:disabled { display: none !important; } .bar-act button { padding-inline: 9px; }
   .hs-note { flex-wrap: wrap; } .hs-note p { flex: 1 0 60%; } .hs-note .btn { flex: 1 0 100%; margin-inline-end: -38px; }
   #save-state[data-state=on] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .brand { font-size: 18px; overflow: hidden; text-overflow: ellipsis; }
   .recent summary { flex-wrap: wrap; position: relative; padding-inline-end: 40px; } .recent summary::after { position: absolute; right: 18px; top: 20px; } .recent .last { flex-basis: 100%; }

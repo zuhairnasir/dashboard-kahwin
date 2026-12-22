@@ -414,7 +414,7 @@
       }
       window.scrollTo({ top: scrollY, behavior: 'instant' });
 
-      showToast(`↩️ Undo: '${lastState.name || 'Perubahan'}' telah dibatalkan!`, 'info');
+      showToast(`↩️ '${lastState.name || 'Perubahan'}' sudah dibuat asal`, 'info');
     } catch (e) {
       console.error('Error undo:', e);
       showToast('Gagal melakukan undo.', 'error');
@@ -461,7 +461,7 @@
       }
       window.scrollTo({ top: scrollY, behavior: 'instant' });
 
-      showToast(`↪️ Redo berjaya digunakan!`, 'info');
+      showToast(`↪️ Perubahan sudah dibuat semula`, 'info');
     } catch (e) {
       console.error('Error redo:', e);
     }
@@ -475,12 +475,12 @@
         btnUndo.style.opacity = '1';
         btnUndo.style.cursor = 'pointer';
         const lastAction = undoStack[undoStack.length - 1];
-        btnUndo.title = `Undo: ${lastAction.name || 'Tindakan terakhir'} (Cmd+Z / Ctrl+Z)`;
+        btnUndo.title = `Buat asal: ${lastAction.name || 'Tindakan terakhir'} (Cmd+Z / Ctrl+Z)`;
       } else {
         btnUndo.disabled = true;
         btnUndo.style.opacity = '0.5';
         btnUndo.style.cursor = 'not-allowed';
-        btnUndo.title = 'Tiada tindakan untuk di-undo (Cmd+Z / Ctrl+Z)';
+        btnUndo.title = 'Tiada perubahan untuk dibuat asal (Cmd+Z)';
       }
     }
     const btnRedo = document.getElementById('btn-redo-header');
