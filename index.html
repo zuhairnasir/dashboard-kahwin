@@ -7,7 +7,7 @@
   <meta name="description" content="Belanja, bayaran dan senarai tetamu perkahwinan Aisyah &amp; Zuhair.">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Yeseva+One&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=6.0">
+  <link rel="stylesheet" href="css/style.css?v=7.0">
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body data-view="expenses">
@@ -22,16 +22,15 @@
         <button class="nav-tab-btn" data-tab="charts">Analisis</button>
       </nav>
       <div class="bar-act">
+        <span id="save-state" data-state="syncing" role="status"><i></i><span>Menyimpan</span></span>
         <button class="mini" id="btn-undo-header" disabled>Undo</button>
         <button class="mini" id="btn-redo-header" disabled style="display:none;">Redo</button>
         <details class="more wide"><summary>Lagi</summary>
           <div class="menu">
-            <button type="button" onclick="window.dashboardApp.openShareModal()"><i id="share-icon" data-state="off"></i><span id="share-label">Kongsi dengan pasangan</span></button>
             <button type="button" onclick="window.dashboardApp.exportDataJSON()">Simpan backup (JSON)</button>
             <button type="button" onclick="document.getElementById('import-file-input').click()">Buka backup (JSON)</button>
             <button type="button" onclick="window.dashboardApp.exportDataCSV()">Eksport ke Excel (CSV)</button>
             <button type="button" onclick="window.print()">Cetak atau PDF</button>
-            <button type="button" class="danger" onclick="window.dashboardApp.resetToDefault()">Reset ke data asal</button>
           </div>
         </details>
         <input type="file" id="import-file-input" accept=".json" hidden>
@@ -387,51 +386,14 @@
     </div>
   </div>
 
-  <!-- Modal: Kongsi dengan pasangan -->
-  <div class="modal-overlay" id="share-modal">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h3 class="modal-title">Kongsi dengan pasangan</h3>
-        <button class="modal-close" type="button" aria-label="Tutup">&times;</button>
-      </div>
-      <div class="modal-body sync">
-        <div id="share-on" class="ok" hidden>
-          <b>✅ Kongsi aktif sebagai <span id="share-who-now"></span></b> <span>Dikemas kini: <span id="share-last"></span></span>
-          <p>Di peranti lain, buka dashboard ini dan taip kata laluan yang sama.</p>
-        </div>
-
-        <form id="share-form" data-step="join" autocomplete="off">
-          <p>Taip kata laluan bersama sekali sahaja. Lepas itu, perubahan awak berdua muncul sendiri di semua peranti.</p>
-          <fieldset><legend class="form-label">Siapa guna peranti ini?</legend>
-            <label><input type="radio" name="share-who" value="Zuhair"> 🤵 Zuhair</label>
-            <label><input type="radio" name="share-who" value="Aisyah"> 👰 Aisyah</label></fieldset>
-          <div class="form-group"><label class="form-label" for="share-pass">Kata laluan bersama</label>
-            <input type="text" id="share-pass" class="form-control" maxlength="120" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Sekurang-kurangnya 4 perkataan"></div>
-          <div id="share-new" class="new" hidden>
-            <p><b>Kata laluan ini belum pernah digunakan.</b> Kalau pasangan awak sudah mula, semak ejaannya. Kalau awak yang pertama, data peranti ini yang akan dikongsi:</p>
-            <p class="count" id="share-local"></p>
-            <label class="form-label" for="share-pass2">Taip kata laluan sekali lagi</label>
-            <input type="text" id="share-pass2" class="form-control" maxlength="120" autocapitalize="none" autocorrect="off" spellcheck="false">
-          </div>
-          <p class="warn" id="share-error" role="alert" hidden></p>
-          <button type="submit" class="btn btn-primary" id="btn-share-go">Sambung</button>
-        </form>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-outline danger" id="btn-share-off" onclick="window.dashboardApp.disconnectShare()" hidden>Berhenti kongsi</button>
-        <button type="button" class="btn btn-outline modal-cancel">Tutup</button>
-      </div>
-    </div>
-  </div>
-
   <input type="file" id="receipt-upload-input" accept="image/*,application/pdf" style="display:none;">
 
   <!-- Toast Notifications Container -->
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Core Scripts -->
-  <script src="data/weddingData.js?v=6.0"></script>
-  <script src="js/app.js?v=6.0"></script>
-  <script src="js/pelamin.js?v=6.0"></script>
+  <script src="data/weddingData.js?v=7.0"></script>
+  <script src="js/app.js?v=7.0"></script>
+  <script src="js/pelamin.js?v=7.0"></script>
 </body>
 </html>

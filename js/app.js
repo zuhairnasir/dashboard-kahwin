@@ -2615,7 +2615,7 @@
   }
 
   function resetToDefault() {
-    if (confirm('Adakah anda pasti ingin memulihkan semua data kembali ke data asal daripada fail Excel? Semua perubahan akan dipadam, termasuk pada peranti lain yang disambungkan. Simpan backup dahulu.')) {
+    if (confirm('Adakah anda pasti ingin memulihkan semua data kembali ke data asal daripada fail Excel? Semua perubahan akan dipadam, termasuk untuk semua orang yang guna dashboard ini. Simpan backup dahulu.')) {
       pushHistoryState('Pulihkan ke data asal');
       const keepLog = appData.activity;
       appData = syncEvents(JSON.parse(JSON.stringify(INITIAL_WEDDING_DATA)));
@@ -2626,24 +2626,21 @@
     }
   }
 
-  // ==================== Kongsi dengan pasangan (Firebase) ====================
-  // Kata laluan bersama ditukar menjadi alamat rahsia 64 aksara. Kata laluan itu sendiri tidak
-  // disimpan atau dihantar. Peraturan pangkalan data hanya membenarkan alamat yang tepat.
+  // ==================== Data bersama (Firebase) ====================
+  // Terbuka: sesiapa yang membuka dashboard melihat dan boleh mengubah data yang sama.
   const CLOUD_URL = 'https://dashboard-kahwin-default-rtdb.asia-southeast1.firebasedatabase.app';
-  const SHARE_KEY = 'wedding_share_config';
+  const DEVICE_KEY = 'wedding_device_id';
   let syncTimer = null;
   let isSyncing = false;
-
-  function getShare() {
-    try { return JSON.parse(localStorage.getItem(SHARE_KEY)) || {}; } catch (e) { return {}; }
-  }
-  function saveShare(cfg) {
-    try {
-      if (cfg) localStorage.setItem(SHARE_KEY, JSON.stringify(cfg));
-      else localStorage.removeItem(SHARE_KEY);
-    } catch (e) {}
-    updateShareUI();
-  }
+  const deviceId = (() => {
+    let id = '';
+    try { id = localStorage.getItem(DEVICE_KEY) || ''; } catch (e) {}
+    if (!id) {
+      id = Math.random().toString(36).slice(2, 10);
+      try { localStorage.setItem(DEVICE_KEY, id); } catch (e) {}
+    }
+    return id;
+  })();
 
   function formatTimeAgo(isoString) {
     if (!isoString) return 'Belum pernah';
@@ -2660,106 +2657,23 @@
     }
   }
 
-  function updateShareUI(status = 'idle') {
-    const cfg = getShare();
-    const on = !!cfg.room;
-    const icon = document.getElementById('share-icon');
-    const label = document.getElementById('share-label');
-    if (icon) icon.dataset.state = !on ? 'off' : status === 'idle' ? 'on' : status;
-    if (label) label.textContent = !on ? 'Kongsi dengan pasangan' : status === 'error' ? 'Kongsi: tiada sambungan' : 'Kongsi: aktif';
-    const show = (id, yes) => { const el = document.getElementById(id); if (el) el.hidden = !yes; };
-    show('share-on', on);
-    show('share-form', !on);
-    show('btn-share-off', on);
-    if (on) {
-      document.getElementById('share-who-now').textContent = cfg.who || '';
-      document.getElementById('share-last').textContent = formatTimeAgo(cfg.lastSynced);
-    }
+  function updateShareUI(status = 'on') {
+    const el = document.getElementById('save-state');
+    if (!el) return;
+    el.dataset.state = status;
+    el.querySelector('span').textContent = { on: 'Tersimpan', syncing: 'Menyimpan', error: 'Belum bersambung', wait: 'Menunggu data' }[status];
   }
 
-  function openShareModal() {
-    const total = appData.expenses.reduce((n, i) => n + getItemAmounts(i).unpaid, 0);
-    document.getElementById('share-local').textContent = `${appData.expenses.length} item belanja, baki ${formatRM(total)}, ${appData.guests.length} tetamu`;
-    setShareStep('join');
-    updateShareUI();
-    openModal('share-modal');
-  }
-
-  function setShareStep(step, msg = '') {
-    document.getElementById('share-form').dataset.step = step;
-    document.getElementById('share-new').hidden = step !== 'new';
-    document.getElementById('btn-share-go').textContent = step === 'new' ? 'Mula kongsi data ini' : 'Sambung';
-    const err = document.getElementById('share-error');
-    err.textContent = msg;
-    err.hidden = !msg;
-  }
-
-  // Huruf besar dan jarak berlebihan diabaikan, sebab papan kekunci telefon suka mengubahnya
-  const cleanPass = v => v.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ');
-  async function roomFor(pass) {
-    const enc = new TextEncoder();
-    const key = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']);
-    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('dashboard-kahwin-aisyah-zuhair'), iterations: 400000 }, key, 256);
-    return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');
-  }
-
-  async function submitShare(e) {
-    if (e) e.preventDefault();
-    const form = document.getElementById('share-form');
-    const step = form.dataset.step;
-    const who = form.querySelector('input[name=share-who]:checked')?.value;
-    const pass = cleanPass(document.getElementById('share-pass').value);
-    if (!who) return setShareStep(step, 'Pilih siapa yang guna peranti ini.');
-    if (pass.length < 10) return setShareStep(step, 'Kata laluan perlu sekurang-kurangnya 10 aksara, contohnya 4 perkataan.');
-    if (step === 'new' && cleanPass(document.getElementById('share-pass2').value) !== pass) return setShareStep('new', 'Dua kata laluan itu tidak sama. Taip semula.');
-
-    const btn = document.getElementById('btn-share-go');
-    btn.disabled = true;
-    btn.textContent = 'Menyambung...';
-    try {
-      const room = await roomFor(pass);
-      const got = await readRoom(room);
-      if (!got && step !== 'new') {
-        setShareStep('new');
-        document.getElementById('share-pass2').focus();
-        return;
-      }
-      if (!got) {
-        const rev = newRev();
-        const data = forCloud(appData);
-        const ok = await writeRoom(room, data, rev, null);
-        if (!ok) return setShareStep('join', 'Kata laluan ini tidak sama dengan yang pasangan anda guna. Semak ejaan dan cuba lagi.');
-        saveSyncMeta({ base: data, rev });
-      } else saveSyncMeta(null);
-      saveShare({ room, who, lastSynced: null });
-      await syncNow({ strict: true });
-      document.getElementById('share-pass').value = document.getElementById('share-pass2').value = '';
-      startStream();
-      schedulePoll();
-      closeModal('share-modal');
-      showToast(got ? `Bersambung, ${who}. Data terkini sudah dimuatkan.` : 'Siap. Minta pasangan anda taip kata laluan yang sama.', 'success');
-    } catch (err) {
-      if (getShare().room) { saveShare(null); saveSyncMeta(null); }
-      setShareStep(step, 'Gagal menyambung: ' + syncErrorText(err));
-    } finally {
-      btn.disabled = false;
-      btn.textContent = form.dataset.step === 'new' ? 'Mula kongsi data ini' : 'Sambung';
-    }
-  }
-
-  function disconnectShare() {
-    if (!confirm('Berhenti berkongsi pada peranti ini? Data di peranti ini tidak akan dipadam.')) return;
-    saveShare(null);
-    saveSyncMeta(null);
-    startStream();
-    closeModal('share-modal');
-    showToast('Peranti ini tidak lagi berkongsi.', 'info');
+  // Data pertama mesti datang daripada peranti yang memegang versi terkini Zuhair (lebih 20 item asal
+  // sudah dikemaskan), bukan daripada peranti yang masih memaparkan data asal.
+  function canSeed() {
+    return appData.expenses.length <= INITIAL_WEDDING_DATA.expenses.length - 20;
   }
 
   // ==================== Segerak dua hala ====================
   // Setiap peranti menyimpan "base", iaitu versi terakhir yang disegerakkan. Perubahan kedua-dua
   // pihak dibandingkan dengan base dan digabung ikut item dan medan, jadi tiada yang ditimpa.
-  const SYNC_META_KEY = 'wedding_share_base';
+  const SYNC_META_KEY = 'wedding_public_base';
   const POLL_MS = 30000; // sandaran sahaja, perubahan biasanya tiba terus melalui aliran langsung
   let syncMeta = loadSyncMeta(); // { base, rev }
   let syncAgain = false;
@@ -2843,7 +2757,7 @@
   }
 
   // --- Terima perubahan ---
-  const syncBlocked = () => !!document.querySelector('.modal-overlay.active:not(#share-modal)') || document.body.classList.contains('is-sorting');
+  const syncBlocked = () => !!document.querySelector('.modal-overlay.active') || document.body.classList.contains('is-sorting');
   const typing = () => !!document.activeElement?.matches?.('main input, main select, main textarea') || !!document.querySelector('main details.more[open]');
 
   function applyRemote(merged) {
@@ -2861,8 +2775,7 @@
       h.data = JSON.stringify(m);
     }));
     const known = new Set((appData.activity || []).map(a => a.id));
-    const mine = getShare().who;
-    const news = (next.activity || []).filter(a => !known.has(a.id) && a.who !== mine);
+    const news = (next.activity || []).filter(a => !known.has(a.id) && a.dev !== deviceId);
     appData = next;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
     renderPending = true;
@@ -2884,13 +2797,8 @@
 
   // --- Firebase ---
   const newRev = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-  function syncErrorText(e) {
-    if (!navigator.onLine) return 'tiada sambungan internet.';
-    if (e.status === 402 || e.status === 503) return 'pelayan sibuk atau had percuma sudah dicapai. Cuba lagi nanti.';
-    return e.status ? `pelayan memberi ralat ${e.status}.` : 'pelayan tidak dapat dihubungi. Semak internet dan cuba lagi.';
-  }
-  async function readRoom(room) {
-    const res = await fetch(`${CLOUD_URL}/rooms/${room}.json`, { cache: 'no-store' });
+  async function readRoom() {
+    const res = await fetch(`${CLOUD_URL}/kahwin.json`, { cache: 'no-store' });
     if (!res.ok) { const e = new Error('baca'); e.status = res.status; throw e; }
     const json = await res.json();
     if (!json) return null;
@@ -2898,9 +2806,9 @@
     if (!Array.isArray(data.expenses) || !Array.isArray(data.guests)) throw new Error('data tidak lengkap');
     return { rev: json.rev, data: forCloud(syncEvents(data)) };
   }
-  // Peraturan pangkalan data menolak simpanan jika "prev" bukan versi terkini. false = ada versi lebih baru
-  async function writeRoom(room, data, rev, prev) {
-    const res = await fetch(`${CLOUD_URL}/rooms/${room}.json?print=silent`, {
+  // Pangkalan data menolak simpanan jika "prev" bukan versi terkini. false = ada versi lebih baharu
+  async function writeRoom(data, rev, prev) {
+    const res = await fetch(`${CLOUD_URL}/kahwin.json?print=silent`, {
       method: 'PUT',
       body: JSON.stringify({ rev, prev: prev || '', at: new Date().toISOString(), data: JSON.stringify(data) })
     });
@@ -2910,47 +2818,65 @@
     e.status = res.status;
     throw e;
   }
+  // Salinan harian: keadaan sebelum perubahan pertama setiap hari. Tidak boleh ditimpa atau dipadam
+  let backedUp = '';
+  async function dailyCopy(data) {
+    const n = new Date();
+    const day = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+    if (backedUp === day) return;
+    backedUp = day;
+    try {
+      await fetch(`${CLOUD_URL}/salinan/${day}.json?print=silent`, { method: 'PUT', body: JSON.stringify({ at: { '.sv': 'timestamp' }, data: JSON.stringify(data) }) });
+    } catch (e) { backedUp = ''; }
+  }
 
   // --- Satu pusingan: baca jika ada versi baharu, gabung, hantar jika ada beza ---
-  async function syncNow({ strict = false, rev = null } = {}) {
-    const cfg = getShare();
-    if (!cfg.room) return;
+  async function syncNow({ rev = null } = {}) {
     if (isSyncing) { syncAgain = true; return; }
     if (syncBlocked()) { missed = true; return; }
     if (rev && syncMeta && rev === syncMeta.rev) return;
     isSyncing = true;
     let news = [];
-    const firstTime = !syncMeta;
     try {
+      let state = 'on';
       for (let i = 0; i < 6; i++) {
-        const got = await readRoom(cfg.room);
-        if (getShare().room !== cfg.room) return;
+        const got = await readRoom();
         if (syncBlocked()) { missed = true; return; }
-        if (!got) throw Object.assign(new Error('data tiada'), { status: 404 });
-        const base = syncMeta ? syncMeta.base : forCloud(syncEvents(JSON.parse(JSON.stringify(INITIAL_WEDDING_DATA))));
         const mine = forCloud(appData);
-        const merged = mergeData(base, mine, got.data, firstTime ? 'remote' : 'local');
+        if (!got) {
+          if (!canSeed()) { state = 'wait'; break; }
+          const first = newRev();
+          if (await writeRoom(mine, first, null)) { saveSyncMeta({ base: mine, rev: first }); break; }
+          continue;
+        }
+        if (!syncMeta) {
+          // Kali pertama peranti ini bersambung: guna data bersama, simpan data lama sebagai sandaran
+          if (!same(got.data, mine)) {
+            try { localStorage.setItem('wedding_before_share', JSON.stringify(mine)); } catch (e) {}
+            applyRemote(got.data);
+          }
+          saveSyncMeta({ base: got.data, rev: got.rev });
+          break;
+        }
+        const merged = mergeData(syncMeta.base, mine, got.data, 'local');
         if (!same(merged, mine)) news = news.concat(applyRemote(merged));
         saveSyncMeta({ base: got.data, rev: got.rev });
         if (same(merged, got.data)) break;
         updateShareUI('syncing');
+        await dailyCopy(got.data);
         const next = newRev();
-        if (await writeRoom(cfg.room, merged, next, got.rev)) {
+        if (await writeRoom(merged, next, got.rev)) {
           saveSyncMeta({ base: merged, rev: next });
           break;
         }
       }
       syncFails = 0;
-      const c = getShare();
-      if (c.room === cfg.room) saveShare({ ...c, lastSynced: new Date().toISOString() });
-      if (news.length && !firstTime) {
-        showToast(`${news[0].who || 'Pasangan'}: ${news[0].what}${news.length > 1 ? ` (dan ${news.length - 1} lagi)` : ''}`, 'info');
-      }
+      updateShareUI(state);
+      if (news.length) showToast(`Kemas kini baharu: ${news[0].what}${news.length > 1 ? ` (dan ${news.length - 1} lagi)` : ''}`, 'info');
     } catch (err) {
       console.warn('Segerak gagal:', err);
       syncFails++;
       updateShareUI('error');
-      if (strict) throw err;
     } finally {
       isSyncing = false;
       if (syncAgain) { syncAgain = false; queueSync(); }
@@ -2958,8 +2884,8 @@
   }
 
   function queueSync() {
-    if (!getShare().room) return;
     clearTimeout(syncTimer);
+    if (syncMeta) updateShareUI('syncing');
     syncTimer = setTimeout(() => syncNow(), 500);
   }
 
@@ -2967,9 +2893,8 @@
   let stream = null;
   function startStream() {
     if (stream) { stream.close(); stream = null; }
-    const { room } = getShare();
-    if (!room || !window.EventSource || document.visibilityState !== 'visible') return;
-    stream = new EventSource(`${CLOUD_URL}/rooms/${room}/rev.json`);
+    if (!window.EventSource || document.visibilityState !== 'visible') return;
+    stream = new EventSource(`${CLOUD_URL}/kahwin/rev.json`);
     stream.addEventListener('put', e => {
       try {
         const rev = JSON.parse(e.data).data;
@@ -2981,7 +2906,7 @@
     clearTimeout(pollTimer);
     pollTimer = setTimeout(async () => {
       flushRender();
-      if (getShare().room && document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible') {
         if (stream && stream.readyState === 2) startStream();
         const pending = syncMeta && !same(syncMeta.base, forCloud(appData));
         const live = stream && stream.readyState === 1;
@@ -2999,14 +2924,13 @@
     };
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('online', wake);
-    window.addEventListener('offline', () => { if (getShare().room) updateShareUI('error'); });
+    window.addEventListener('offline', () => { updateShareUI('error'); });
     document.addEventListener('focusout', () => setTimeout(flushRender, 150));
     // Selepas borang ditutup, ambil perubahan yang tertangguh
     new MutationObserver(() => { if (missed && !syncBlocked()) { missed = false; queueSync(); } flushRender(); })
       .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
     // Tab lain dalam browser yang sama
     window.addEventListener('storage', e => {
-      if (e.key === SHARE_KEY) { updateShareUI(); startStream(); }
       if (e.key !== STORAGE_KEY && e.key !== SYNC_META_KEY) return;
       syncMeta = loadSyncMeta();
       try {
@@ -3014,7 +2938,7 @@
         if (d && d.expenses && !same(d, appData)) { appData = d; renderPending = true; flushRender(); }
       } catch (err) {}
     });
-    updateShareUI();
+    updateShareUI('syncing');
     startStream();
     syncNow();
     schedulePoll();
@@ -3022,9 +2946,7 @@
 
   // --- Siapa ubah apa ---
   function logActivity(what) {
-    const cfg = getShare();
-    if (!cfg.room) return;
-    const entry = { id: 'act_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), who: cfg.who || '', what: String(what).slice(0, 140), at: new Date().toISOString() };
+    const entry = { id: 'act_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), dev: deviceId, what: String(what).slice(0, 140), at: new Date().toISOString() };
     appData.activity = [entry, ...(appData.activity || [])].slice(0, 40);
   }
   function renderActivity() {
@@ -3033,8 +2955,7 @@
     const log = appData.activity || [];
     box.hidden = !log.length;
     if (!log.length) return;
-    const icon = who => who === 'Aisyah' ? '👰' : who === 'Zuhair' ? '🤵' : '👤';
-    const line = a => `<span aria-hidden="true">${icon(a.who)}</span><b>${escapeHtml(a.who || 'Pasangan')}</b> <span class="what">${escapeHtml(a.what)}</span> <time>${escapeHtml(formatTimeAgo(a.at))}</time>`;
+    const line = a => `<b>${a.dev === deviceId ? 'Peranti ini' : 'Peranti lain'}</b> <span class="what">${escapeHtml(a.what)}</span> <time>${escapeHtml(formatTimeAgo(a.at))}</time>`;
     box.querySelector('summary').innerHTML = `<span class="lbl">🔔 Kemas kini terkini</span><span class="last">${line(log[0])}</span>`;
     box.querySelector('ul').innerHTML = log.slice(0, 15).map(a => `<li>${line(a)}</li>`).join('');
   }
@@ -3170,7 +3091,6 @@
     });
 
     initSorting();
-    document.getElementById('share-form')?.addEventListener('submit', submitShare);
 
     // Undo / Redo Header Buttons
     const btnUndo = document.getElementById('btn-undo-header');
@@ -3252,8 +3172,6 @@
     deleteReceiptForExpense,
     promptUploadGeneralReceipt,
     setExpenseStatus,
-    openShareModal,
-    disconnectShare,
     setExpenseSort,
     moveExpenseItem,
     undoLastAction,
