@@ -3001,6 +3001,54 @@
     box.querySelector('summary').innerHTML = `<span class="lbl">🔔 Kemas kini terkini</span><span class="last">${line(log[0])}</span>`;
     box.querySelector('ul').innerHTML = log.slice(0, 15).map(a => `<li>${line(a)}</li>`).join('');
   }
+  // ==================== Bar majlis yang ikut skrol ====================
+  // Muncul apabila kad majlis (atau pilihan senarai tetamu) sudah terlepas ke atas skrin.
+  function initJumpBar() {
+    const bar = document.getElementById('jump');
+    const row = document.getElementById('jump-row');
+    const header = document.querySelector('.bar');
+    const anchor = () => document.body.dataset.view === 'guests' ? document.getElementById('guest-tabs')
+      : document.body.dataset.view === 'expenses' ? document.getElementById('milestone-steps-grid') : null;
+    let key = '';
+    const paint = () => {
+      const guests = document.body.dataset.view === 'guests';
+      const now = guests ? guestFilters.side : currentTab;
+      if (key === guests + now) return;
+      key = guests + now;
+      const items = guests
+        ? [['Perempuan', '💍', 'Nikah + Sanding'], ['Lelaki', '🏛️', 'Bertandang']]
+        : [['all', '📋', 'Semua'], ['tunang', '🌸', 'Tunang'], ['nikah', '💍', 'Nikah + Sanding'], ['bertandang', '🏛️', 'Bertandang']];
+      row.innerHTML = items.map(i => `<button type="button" data-go="${i[0]}" aria-pressed="${i[0] === now}"><span aria-hidden="true">${i[1]}</span>${i[2]}</button>`).join('');
+    };
+    const update = () => {
+      const a = anchor();
+      const on = !!a && a.getBoundingClientRect().bottom < header.offsetHeight + 4;
+      if (on) paint();
+      bar.classList.toggle('on', on);
+      bar.inert = !on;
+      document.body.classList.toggle('has-jump', on);
+    };
+    row.addEventListener('click', e => {
+      const b = e.target.closest('[data-go]');
+      if (!b) return;
+      const guests = document.body.dataset.view === 'guests';
+      if (guests) { guestFilters.side = b.dataset.go; renderGuestTable(); }
+      else switchTab(b.dataset.go);
+      paint();
+      // Terus ke permulaan senarai majlis yang dipilih
+      const list = document.querySelector('.tab-pane.active .list-head');
+      const top = list.getBoundingClientRect().top + window.scrollY - header.offsetHeight - (innerWidth > 860 ? bar.offsetHeight : 0) - 4;
+      window.scrollTo({ top, behavior: 'instant' });
+      update();
+      row.querySelector(`[data-go="${b.dataset.go}"]`)?.focus({ preventScroll: true });
+    });
+    document.getElementById('jump-top').addEventListener('click', () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    new MutationObserver(update).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
+    update();
+  }
+
   // ==================== Cetak seluruh dashboard ====================
   function buildPrint() {
     const root = document.getElementById('print-root');
@@ -3175,6 +3223,7 @@
     });
 
     initSorting();
+    initJumpBar();
     window.addEventListener('beforeprint', buildPrint);
     window.addEventListener('afterprint', () => { document.getElementById('print-root').innerHTML = ''; });
 
