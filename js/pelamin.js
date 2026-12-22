@@ -50,10 +50,10 @@
     void main(){
       vec4 c = texture2D(tex, uv);
       if (kind > .5 && kind < 1.5) {
-        c = lid(c, vec2(229.,159.), vec2(12.5,10.), .05, blinkA, vec3(.992,.886,.824));
-        c = lid(c, vec2(268.5,165.5), vec2(10.5,9.5), .10, blinkA, vec3(.992,.886,.824));
-        c = lid(c, vec2(370.5,83.5), vec2(11.,6.8), -.15, blinkB, vec3(.988,.840,.722));
-        c = lid(c, vec2(411.,75.5), vec2(11.,6.5), -.05, blinkB, vec3(.988,.840,.722));
+        c = lid(c, vec2(266.7,204.), vec2(16.,12.8), .05, blinkA, vec3(.992,.886,.824));
+        c = lid(c, vec2(316.7,210.7), vec2(13.4,12.), .10, blinkA, vec3(.992,.886,.824));
+        c = lid(c, vec2(446.,107.7), vec2(13.6,8.5), -.15, blinkB, vec3(.988,.840,.722));
+        c = lid(c, vec2(496.,98.3), vec2(13.6,8.2), -.05, blinkB, vec3(.988,.840,.722));
       }
       gl_FragColor = c;
     }`;
