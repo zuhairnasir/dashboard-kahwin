@@ -67,10 +67,10 @@ em, i { font-style: normal; }
 .bar-act { display: flex; align-items: center; }
 
 /* Pelamin */
-.hero { position: relative; overflow: hidden; height: 440px; background: #f7eef4 url(../assets/pelamin-kain.webp) center / auto 100% repeat-x; }
-.alun { position: absolute; inset: 0 0 auto; height: 190px; background: url(../assets/pelamin-alun.webp) 50% 0 / auto 100% repeat-x; }
+.hero { position: relative; overflow: hidden; height: 440px; background: #f2dde1 url(../assets/pelamin-kain.webp?v=2) center / auto 100% repeat-x; }
+.alun { position: absolute; inset: 0 0 auto; height: 190px; background: url(../assets/pelamin-alun.webp?v=2) 50% 0 / auto 100% repeat-x; }
 .hero .wrap { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 330px; padding-right: 130px; }
-.hero-text { position: relative; z-index: 3; align-self: end; padding-bottom: 116px; text-shadow: 0 0 14px #fff, 0 0 5px #fff; }
+.hero-text { position: relative; z-index: 3; align-self: end; padding-bottom: 116px; text-shadow: 0 0 14px #fbeaee, 0 0 5px #fbeaee; }
 .hero h1 { font-size: clamp(36px, 5.4vw, 60px); line-height: 1.05; }
 #hero-count { font-size: 22px; font-weight: 600; margin-top: 10px; } #hero-info { font-size: 17px; font-weight: 500; }
 .duo { --k: 330px; position: relative; } .duo img { position: absolute; height: auto; }
