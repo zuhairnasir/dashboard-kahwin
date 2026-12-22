@@ -7,7 +7,7 @@
   <meta name="description" content="Belanja, bayaran dan senarai tetamu perkahwinan Aisyah &amp; Zuhair.">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Yeseva+One&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=5.2">
+  <link rel="stylesheet" href="css/style.css?v=6.0">
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body data-view="expenses">
@@ -26,7 +26,7 @@
         <button class="mini" id="btn-redo-header" disabled style="display:none;">Redo</button>
         <details class="more wide"><summary>Lagi</summary>
           <div class="menu">
-            <button type="button" id="btn-gist-sync" onclick="window.dashboardApp.openGistSyncModal()"><i id="gist-sync-icon" data-state="off"></i><span id="gist-sync-label">Kongsi dengan pasangan</span></button>
+            <button type="button" onclick="window.dashboardApp.openShareModal()"><i id="share-icon" data-state="off"></i><span id="share-label">Kongsi dengan pasangan</span></button>
             <button type="button" onclick="window.dashboardApp.exportDataJSON()">Simpan backup (JSON)</button>
             <button type="button" onclick="document.getElementById('import-file-input').click()">Buka backup (JSON)</button>
             <button type="button" onclick="window.dashboardApp.exportDataCSV()">Eksport ke Excel (CSV)</button>
@@ -387,64 +387,39 @@
     </div>
   </div>
 
-  <!-- Modal: Segerak Awan (GitHub Gist) -->
-  <div class="modal-overlay" id="gist-sync-modal">
+  <!-- Modal: Kongsi dengan pasangan -->
+  <div class="modal-overlay" id="share-modal">
     <div class="modal-content">
       <div class="modal-header">
         <h3 class="modal-title">Kongsi dengan pasangan</h3>
         <button class="modal-close" type="button" aria-label="Tutup">&times;</button>
       </div>
       <div class="modal-body sync">
-        <p>Perubahan awak dan pasangan akan muncul di kedua-dua peranti dalam beberapa saat. Data disimpan dalam akaun GitHub awak.</p>
-
-        <div id="gist-status-card" class="ok" style="display:none;">
-          <b>✅ Sambungan aktif</b> <span>Disemak: <span id="gist-last-synced-badge"></span></span>
-          <code id="gist-connected-id" hidden></code>
+        <div id="share-on" class="ok" hidden>
+          <b>✅ Kongsi aktif sebagai <span id="share-who-now"></span></b> <span>Dikemas kini: <span id="share-last"></span></span>
+          <p>Di peranti lain, buka dashboard ini dan taip kata laluan yang sama.</p>
         </div>
 
-        <div id="gist-mobile-link-box" style="display:none;">
-          <label class="form-label" for="gist-share-link">Pautan untuk pasangan</label>
-          <div class="copy"><input type="text" id="gist-share-link" readonly class="form-control">
-            <button type="button" class="btn btn-primary" onclick="window.dashboardApp.copyGistShareLink()">Salin</button></div>
-          <p class="warn">Pautan ini mengandungi kunci akses awak. Hantar terus kepada pasangan sahaja, jangan dalam group.</p>
-        </div>
-
-        <details id="gist-setup" open>
-          <summary>Tetapan sambungan</summary>
-          <div class="form-group">
-            <label class="form-label" for="gist-who">1. Siapa guna peranti ini?</label>
-            <select id="gist-who" class="form-control"><option value="Zuhair">🤵 Zuhair</option><option value="Aisyah">👰 Aisyah</option></select>
+        <form id="share-form" data-step="join" autocomplete="off">
+          <p>Taip kata laluan bersama sekali sahaja. Lepas itu, perubahan awak berdua muncul sendiri di semua peranti.</p>
+          <fieldset><legend class="form-label">Siapa guna peranti ini?</legend>
+            <label><input type="radio" name="share-who" value="Zuhair"> 🤵 Zuhair</label>
+            <label><input type="radio" name="share-who" value="Aisyah"> 👰 Aisyah</label></fieldset>
+          <div class="form-group"><label class="form-label" for="share-pass">Kata laluan bersama</label>
+            <input type="text" id="share-pass" class="form-control" maxlength="120" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Sekurang-kurangnya 4 perkataan"></div>
+          <div id="share-new" class="new" hidden>
+            <p><b>Kata laluan ini belum pernah digunakan.</b> Kalau pasangan awak sudah mula, semak ejaannya. Kalau awak yang pertama, data peranti ini yang akan dikongsi:</p>
+            <p class="count" id="share-local"></p>
+            <label class="form-label" for="share-pass2">Taip kata laluan sekali lagi</label>
+            <input type="text" id="share-pass2" class="form-control" maxlength="120" autocapitalize="none" autocorrect="off" spellcheck="false">
           </div>
-          <div class="form-group">
-            <label class="form-label" for="gist-token-input">2. Kunci akses GitHub</label>
-            <ol>
-              <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Dashboard+Kahwin" target="_blank" rel="noopener noreferrer">Buka halaman kunci akses GitHub</a> dan log masuk.</li>
-              <li>Pada Expiration, pilih tarikh selepas majlis terakhir. Biarkan hanya kotak <b>gist</b> bertanda.</li>
-              <li>Tekan Generate token, salin kunci itu dan tampal di bawah.</li>
-            </ol>
-            <input type="password" class="form-control" id="gist-token-input" placeholder="ghp_..." autocomplete="off">
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="gist-id-input">3. ID data (biarkan kosong kali pertama)</label>
-            <input type="text" class="form-control" id="gist-id-input" autocomplete="off">
-          </div>
-          <button type="button" class="btn btn-primary" id="btn-gist-connect" onclick="window.dashboardApp.saveGistSettings()">Simpan</button>
-        </details>
+          <p class="warn" id="share-error" role="alert" hidden></p>
+          <button type="submit" class="btn btn-primary" id="btn-share-go">Sambung</button>
+        </form>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-outline danger" id="btn-gist-disconnect" onclick="window.dashboardApp.disconnectGist()" style="display:none;">Putuskan</button>
+        <button type="button" class="btn btn-outline danger" id="btn-share-off" onclick="window.dashboardApp.disconnectShare()" hidden>Berhenti kongsi</button>
         <button type="button" class="btn btn-outline modal-cancel">Tutup</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="modal-overlay" id="who-modal">
-    <div class="modal-content" style="max-width:400px;">
-      <div class="modal-header"><h3 class="modal-title">Siapa guna peranti ini?</h3></div>
-      <div class="modal-body who">
-        <p>Nama ini ditunjukkan pada setiap kemas kini.</p>
-        <button type="button" class="btn btn-outline" onclick="window.dashboardApp.setWho('Aisyah')">👰 Aisyah</button>
-        <button type="button" class="btn btn-outline" onclick="window.dashboardApp.setWho('Zuhair')">🤵 Zuhair</button>
       </div>
     </div>
   </div>
@@ -455,8 +430,8 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Core Scripts -->
-  <script src="data/weddingData.js?v=5.2"></script>
-  <script src="js/app.js?v=5.2"></script>
-  <script src="js/pelamin.js?v=5.2"></script>
+  <script src="data/weddingData.js?v=6.0"></script>
+  <script src="js/app.js?v=6.0"></script>
+  <script src="js/pelamin.js?v=6.0"></script>
 </body>
 </html>

@@ -299,8 +299,8 @@
       if (currentTab === 'charts') {
         renderCharts();
       }
-      if (typeof triggerGistPushDebounced === 'function') {
-        triggerGistPushDebounced();
+      if (typeof queueSync === 'function') {
+        queueSync();
       }
     } catch (e) {
       console.error('Gagal menyimpan ke LocalStorage:', e);
@@ -358,7 +358,7 @@
       appData = JSON.parse(lastState.data);
       if (keepLog) appData.activity = keepLog;
       logActivity(`Batalkan: ${lastState.name || 'perubahan'}`);
-      triggerGistPushDebounced();
+      queueSync();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
 
       if (lastState.groupKey) {
@@ -405,7 +405,7 @@
       appData = JSON.parse(nextState.data);
       if (keepLog) appData.activity = keepLog;
       logActivity('Buat semula perubahan');
-      triggerGistPushDebounced();
+      queueSync();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
 
       if (nextState.groupKey) {
@@ -2626,24 +2626,23 @@
     }
   }
 
-  // --- GitHub Gist Cloud Sync System ---
-  const GIST_CONFIG_KEY = 'wedding_gist_sync_config';
-  let gistSyncDebounceTimer = null;
-  let isGistSyncing = false;
+  // ==================== Kongsi dengan pasangan (Firebase) ====================
+  // Kata laluan bersama ditukar menjadi alamat rahsia 64 aksara. Kata laluan itu sendiri tidak
+  // disimpan atau dihantar. Peraturan pangkalan data hanya membenarkan alamat yang tepat.
+  const CLOUD_URL = 'https://dashboard-kahwin-default-rtdb.asia-southeast1.firebasedatabase.app';
+  const SHARE_KEY = 'wedding_share_config';
+  let syncTimer = null;
+  let isSyncing = false;
 
-  function getGistConfig() {
-    try {
-      const saved = localStorage.getItem(GIST_CONFIG_KEY);
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return { token: '', gistId: '', who: '', lastSynced: null };
+  function getShare() {
+    try { return JSON.parse(localStorage.getItem(SHARE_KEY)) || {}; } catch (e) { return {}; }
   }
-
-  function saveGistConfig(cfg) {
+  function saveShare(cfg) {
     try {
-      localStorage.setItem(GIST_CONFIG_KEY, JSON.stringify(cfg));
+      if (cfg) localStorage.setItem(SHARE_KEY, JSON.stringify(cfg));
+      else localStorage.removeItem(SHARE_KEY);
     } catch (e) {}
-    updateGistUIStatus();
+    updateShareUI();
   }
 
   function formatTimeAgo(isoString) {
@@ -2661,171 +2660,108 @@
     }
   }
 
-  function updateGistUIStatus(status = 'idle') {
-    const cfg = getGistConfig();
-    const isConnected = !!(cfg.token && cfg.gistId);
-
-    const iconEl = document.getElementById('gist-sync-icon');
-    const labelEl = document.getElementById('gist-sync-label');
-
-    if (iconEl && labelEl) {
-      if (status === 'syncing') {
-        iconEl.dataset.state = 'syncing';
-        labelEl.textContent = 'Menyegerak...';
-      } else if (status === 'error') {
-        iconEl.dataset.state = 'error';
-        labelEl.textContent = 'Kongsi: ada masalah';
-      } else if (isConnected) {
-        iconEl.dataset.state = 'on';
-        labelEl.textContent = 'Kongsi: aktif';
-      } else {
-        iconEl.dataset.state = 'off';
-        labelEl.textContent = 'Kongsi dengan pasangan';
-      }
-    }
-
-    const statusCard = document.getElementById('gist-status-card');
-    const connectedIdEl = document.getElementById('gist-connected-id');
-    const lastSyncedBadge = document.getElementById('gist-last-synced-badge');
-    const mobileBox = document.getElementById('gist-mobile-link-box');
-    const shareLinkInput = document.getElementById('gist-share-link');
-    const disconnectBtn = document.getElementById('btn-gist-disconnect');
-
-    if (statusCard && isConnected) {
-      statusCard.style.display = 'block';
-      if (connectedIdEl) connectedIdEl.textContent = cfg.gistId;
-      if (lastSyncedBadge) lastSyncedBadge.textContent = formatTimeAgo(cfg.lastSynced);
-      if (mobileBox) {
-        mobileBox.style.display = 'block';
-        if (shareLinkInput) {
-          const shareUrl = `${window.location.origin}${window.location.pathname}#sync=${encodeURIComponent(cfg.token + ':::' + cfg.gistId)}`;
-          shareLinkInput.value = shareUrl;
-        }
-      }
-      if (disconnectBtn) disconnectBtn.style.display = 'inline-block';
-    } else {
-      if (statusCard) statusCard.style.display = 'none';
-      if (mobileBox) mobileBox.style.display = 'none';
-      if (disconnectBtn) disconnectBtn.style.display = 'none';
+  function updateShareUI(status = 'idle') {
+    const cfg = getShare();
+    const on = !!cfg.room;
+    const icon = document.getElementById('share-icon');
+    const label = document.getElementById('share-label');
+    if (icon) icon.dataset.state = !on ? 'off' : status === 'idle' ? 'on' : status;
+    if (label) label.textContent = !on ? 'Kongsi dengan pasangan' : status === 'error' ? 'Kongsi: tiada sambungan' : 'Kongsi: aktif';
+    const show = (id, yes) => { const el = document.getElementById(id); if (el) el.hidden = !yes; };
+    show('share-on', on);
+    show('share-form', !on);
+    show('btn-share-off', on);
+    if (on) {
+      document.getElementById('share-who-now').textContent = cfg.who || '';
+      document.getElementById('share-last').textContent = formatTimeAgo(cfg.lastSynced);
     }
   }
 
-  function openGistSyncModal() {
-    const cfg = getGistConfig();
-    const tokenInput = document.getElementById('gist-token-input');
-    const idInput = document.getElementById('gist-id-input');
-
-    if (tokenInput) tokenInput.value = cfg.token || '';
-    if (idInput) idInput.value = cfg.gistId || '';
-    const whoInput = document.getElementById('gist-who');
-    if (whoInput) whoInput.value = cfg.who || 'Zuhair';
-
-    updateGistUIStatus();
-    const setup = document.getElementById('gist-setup');
-    if (setup) setup.open = !(cfg.token && cfg.gistId);
-    openModal('gist-sync-modal');
+  function openShareModal() {
+    const total = appData.expenses.reduce((n, i) => n + getItemAmounts(i).unpaid, 0);
+    document.getElementById('share-local').textContent = `${appData.expenses.length} item belanja, baki ${formatRM(total)}, ${appData.guests.length} tetamu`;
+    setShareStep('join');
+    updateShareUI();
+    openModal('share-modal');
   }
 
-  async function createNewGist(token, payloadData) {
-    const body = {
-      description: 'Dashboard Perkahwinan Aisyah & Zuhair Data',
-      public: false,
-      files: {
-        'wedding_data.json': {
-          content: JSON.stringify(payloadData)
-        }
-      }
-    };
-
-    const res = await fetch('https://api.github.com/gists', {
-      method: 'POST',
-      headers: {
-        'Accept': 'application/vnd.github+json',
-        'Authorization': `token ${token}`,
-        'X-GitHub-Api-Version': '2022-11-28',
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(body)
-    });
-
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.message || `Ralat GitHub API ${res.status}`);
-    }
-
-    const json = await res.json();
-    return json.id;
+  function setShareStep(step, msg = '') {
+    document.getElementById('share-form').dataset.step = step;
+    document.getElementById('share-new').hidden = step !== 'new';
+    document.getElementById('btn-share-go').textContent = step === 'new' ? 'Mula kongsi data ini' : 'Sambung';
+    const err = document.getElementById('share-error');
+    err.textContent = msg;
+    err.hidden = !msg;
   }
 
-  async function saveGistSettings() {
-    const token = document.getElementById('gist-token-input')?.value.trim();
-    let gistId = document.getElementById('gist-id-input')?.value.trim();
-    const who = document.getElementById('gist-who')?.value || 'Zuhair';
-    const old = getGistConfig();
+  // Huruf besar dan jarak berlebihan diabaikan, sebab papan kekunci telefon suka mengubahnya
+  const cleanPass = v => v.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ');
+  async function roomFor(pass) {
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('dashboard-kahwin-aisyah-zuhair'), iterations: 400000 }, key, 256);
+    return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');
+  }
 
-    if (!token) {
-      showToast('Tampal kunci akses GitHub dahulu (langkah 2).', 'error');
-      document.getElementById('gist-token-input')?.focus();
-      return;
-    }
+  async function submitShare(e) {
+    if (e) e.preventDefault();
+    const form = document.getElementById('share-form');
+    const step = form.dataset.step;
+    const who = form.querySelector('input[name=share-who]:checked')?.value;
+    const pass = cleanPass(document.getElementById('share-pass').value);
+    if (!who) return setShareStep(step, 'Pilih siapa yang guna peranti ini.');
+    if (pass.length < 10) return setShareStep(step, 'Kata laluan perlu sekurang-kurangnya 10 aksara, contohnya 4 perkataan.');
+    if (step === 'new' && cleanPass(document.getElementById('share-pass2').value) !== pass) return setShareStep('new', 'Dua kata laluan itu tidak sama. Taip semula.');
 
-    const connectBtn = document.getElementById('btn-gist-connect');
-    if (connectBtn) {
-      connectBtn.disabled = true;
-      connectBtn.textContent = 'Menyambung...';
-    }
-
+    const btn = document.getElementById('btn-share-go');
+    btn.disabled = true;
+    btn.textContent = 'Menyambung...';
     try {
-      if (!gistId) {
-        gistId = await createNewGist(token, forCloud(appData));
-        document.getElementById('gist-id-input').value = gistId;
+      const room = await roomFor(pass);
+      const got = await readRoom(room);
+      if (!got && step !== 'new') {
+        setShareStep('new');
+        document.getElementById('share-pass2').focus();
+        return;
       }
-      if (old.gistId !== gistId) saveSyncMeta(null);
-      saveGistConfig({ token, gistId, who, lastSynced: old.lastSynced || null });
+      if (!got) {
+        const rev = newRev();
+        const data = forCloud(appData);
+        const ok = await writeRoom(room, data, rev, null);
+        if (!ok) return setShareStep('join', 'Kata laluan ini tidak sama dengan yang pasangan anda guna. Semak ejaan dan cuba lagi.');
+        saveSyncMeta({ base: data, rev });
+      } else saveSyncMeta(null);
+      saveShare({ room, who, lastSynced: null });
       await syncNow({ strict: true });
-      document.getElementById('gist-setup').open = false;
+      document.getElementById('share-pass').value = document.getElementById('share-pass2').value = '';
+      startStream();
       schedulePoll();
-      showToast('Sambungan aktif. Sekarang hantar pautan kepada pasangan anda.', 'success');
+      closeModal('share-modal');
+      showToast(got ? `Bersambung, ${who}. Data terkini sudah dimuatkan.` : 'Siap. Minta pasangan anda taip kata laluan yang sama.', 'success');
     } catch (err) {
-      if (old.gistId) saveGistConfig(old); else localStorage.removeItem(GIST_CONFIG_KEY);
-      updateGistUIStatus();
-      showToast('Gagal menyambung: ' + syncErrorText(err), 'error');
+      if (getShare().room) { saveShare(null); saveSyncMeta(null); }
+      setShareStep(step, 'Gagal menyambung: ' + syncErrorText(err));
     } finally {
-      if (connectBtn) {
-        connectBtn.disabled = false;
-        connectBtn.textContent = 'Simpan';
-      }
+      btn.disabled = false;
+      btn.textContent = form.dataset.step === 'new' ? 'Mula kongsi data ini' : 'Sambung';
     }
   }
 
-  function copyGistShareLink() {
-    const input = document.getElementById('gist-share-link');
-    if (!input || !input.value) return;
-    navigator.clipboard.writeText(input.value).then(() => {
-      showToast('Pautan disalin. Hantar terus kepada pasangan anda sahaja.', 'success');
-    }).catch(() => {
-      input.select();
-      document.execCommand('copy');
-      showToast('📋 Pautan disalin!', 'success');
-    });
-  }
-
-  function disconnectGist() {
-    if (confirm('Putuskan sambungan pada peranti ini? Data di peranti ini tidak akan dipadam.')) {
-      localStorage.removeItem(GIST_CONFIG_KEY);
-      saveSyncMeta(null);
-      updateGistUIStatus();
-      closeModal('gist-sync-modal');
-      showToast('Sambungan pada peranti ini telah diputuskan.', 'info');
-    }
+  function disconnectShare() {
+    if (!confirm('Berhenti berkongsi pada peranti ini? Data di peranti ini tidak akan dipadam.')) return;
+    saveShare(null);
+    saveSyncMeta(null);
+    startStream();
+    closeModal('share-modal');
+    showToast('Peranti ini tidak lagi berkongsi.', 'info');
   }
 
   // ==================== Segerak dua hala ====================
   // Setiap peranti menyimpan "base", iaitu versi terakhir yang disegerakkan. Perubahan kedua-dua
   // pihak dibandingkan dengan base dan digabung ikut item dan medan, jadi tiada yang ditimpa.
-  const SYNC_META_KEY = 'wedding_gist_sync_base';
-  const POLL_MS = 8000;
-  let syncMeta = loadSyncMeta(); // { base, version, at, etag }
+  const SYNC_META_KEY = 'wedding_share_base';
+  const POLL_MS = 30000; // sandaran sahaja, perubahan biasanya tiba terus melalui aliran langsung
+  let syncMeta = loadSyncMeta(); // { base, rev }
   let syncAgain = false;
   let renderPending = false;
   let pollTimer = null;
@@ -2907,7 +2843,7 @@
   }
 
   // --- Terima perubahan ---
-  const syncBlocked = () => !!document.querySelector('.modal-overlay.active:not(#gist-sync-modal):not(#who-modal)') || document.body.classList.contains('is-sorting');
+  const syncBlocked = () => !!document.querySelector('.modal-overlay.active:not(#share-modal)') || document.body.classList.contains('is-sorting');
   const typing = () => !!document.activeElement?.matches?.('main input, main select, main textarea') || !!document.querySelector('main details.more[open]');
 
   function applyRemote(merged) {
@@ -2925,7 +2861,7 @@
       h.data = JSON.stringify(m);
     }));
     const known = new Set((appData.activity || []).map(a => a.id));
-    const mine = getGistConfig().who;
+    const mine = getShare().who;
     const news = (next.activity || []).filter(a => !known.has(a.id) && a.who !== mine);
     appData = next;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
@@ -2946,125 +2882,131 @@
     window.scrollTo({ top: y, behavior: 'instant' });
   }
 
-  // --- GitHub ---
-  function gistHeaders(cfg, extra) {
-    const h = { 'Accept': 'application/vnd.github+json', ...extra };
-    if (cfg.token) h['Authorization'] = `token ${cfg.token}`;
-    return h;
-  }
-  function syncError(status) { const e = new Error(`GitHub ${status}`); e.status = status; return e; }
+  // --- Firebase ---
+  const newRev = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   function syncErrorText(e) {
-    if (e.status === 401) return 'kunci akses GitHub salah atau sudah tamat tempoh.';
-    if (e.status === 404) return 'data tidak dijumpai, atau kunci akses tiada kebenaran "gist".';
-    if (e.status === 403 || e.status === 429) return 'GitHub mengehadkan akses buat sementara. Cuba lagi sebentar.';
-    return navigator.onLine ? e.message : 'tiada sambungan internet.';
+    if (!navigator.onLine) return 'tiada sambungan internet.';
+    if (e.status === 402 || e.status === 503) return 'pelayan sibuk atau had percuma sudah dicapai. Cuba lagi nanti.';
+    return e.status ? `pelayan memberi ralat ${e.status}.` : 'pelayan tidak dapat dihubungi. Semak internet dan cuba lagi.';
   }
-  async function readGist(cfg, path, etag) {
-    const res = await fetch(`https://api.github.com/gists/${path}`, { cache: 'no-store', headers: gistHeaders(cfg, etag ? { 'If-None-Match': etag } : {}) });
-    if (res.status === 304) return null;
-    if (!res.ok) throw syncError(res.status);
+  async function readRoom(room) {
+    const res = await fetch(`${CLOUD_URL}/rooms/${room}.json`, { cache: 'no-store' });
+    if (!res.ok) { const e = new Error('baca'); e.status = res.status; throw e; }
     const json = await res.json();
-    const file = json.files && (json.files['wedding_data.json'] || Object.values(json.files)[0]);
-    if (!file) throw new Error('fail data tiada.');
-    const text = file.truncated ? await (await fetch(file.raw_url, { cache: 'no-store' })).text() : file.content;
-    const data = JSON.parse(text);
-    if (!Array.isArray(data.expenses) || !Array.isArray(data.guests)) throw new Error('fail data tidak lengkap.');
-    const head = (json.history || [])[0] || {};
-    return { data: forCloud(syncEvents(data)), version: head.version || null, at: head.committed_at || '', etag: res.headers.get('ETag') };
+    if (!json) return null;
+    const data = JSON.parse(json.data);
+    if (!Array.isArray(data.expenses) || !Array.isArray(data.guests)) throw new Error('data tidak lengkap');
+    return { rev: json.rev, data: forCloud(syncEvents(data)) };
   }
-  async function writeGist(cfg, data) {
-    const res = await fetch(`https://api.github.com/gists/${cfg.gistId}`, {
-      method: 'PATCH',
-      headers: gistHeaders(cfg, { 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ files: { 'wedding_data.json': { content: JSON.stringify(data) } } })
+  // Peraturan pangkalan data menolak simpanan jika "prev" bukan versi terkini. false = ada versi lebih baru
+  async function writeRoom(room, data, rev, prev) {
+    const res = await fetch(`${CLOUD_URL}/rooms/${room}.json?print=silent`, {
+      method: 'PUT',
+      body: JSON.stringify({ rev, prev: prev || '', at: new Date().toISOString(), data: JSON.stringify(data) })
     });
-    if (!res.ok) throw syncError(res.status);
-    const h = (await res.json()).history || [];
-    return { version: h[0]?.version || null, at: h[0]?.committed_at || '', parent: h[1]?.version || null };
+    if (res.ok) return true;
+    if (res.status === 401 || res.status === 403) return false;
+    const e = new Error('simpan');
+    e.status = res.status;
+    throw e;
   }
 
-  // --- Satu pusingan segerak: baca, gabung, hantar jika ada beza ---
-  async function syncNow({ strict = false } = {}) {
-    const cfg = getGistConfig();
-    if (!cfg.gistId) return;
-    if (isGistSyncing) { syncAgain = true; return; }
-    if (syncBlocked()) return;
-    isGistSyncing = true;
+  // --- Satu pusingan: baca jika ada versi baharu, gabung, hantar jika ada beza ---
+  async function syncNow({ strict = false, rev = null } = {}) {
+    const cfg = getShare();
+    if (!cfg.room) return;
+    if (isSyncing) { syncAgain = true; return; }
+    if (syncBlocked()) { missed = true; return; }
+    if (rev && syncMeta && rev === syncMeta.rev) return;
+    isSyncing = true;
     let news = [];
+    const firstTime = !syncMeta;
     try {
-      const got = await readGist(cfg, cfg.gistId, syncMeta && syncMeta.etag);
-      if (syncBlocked() || getGistConfig().gistId !== cfg.gistId) return;
-      // GitHub kadang-kadang memberi salinan lama sejurus selepas simpan: abaikan
-      if (got && syncMeta && syncMeta.at && got.version !== syncMeta.version && got.at < syncMeta.at) return;
-
-      const firstTime = !syncMeta;
-      let remote = got ? got.data : syncMeta.base;
-      let version = got ? got.version : syncMeta.version;
-      const base = syncMeta ? syncMeta.base : forCloud(syncEvents(JSON.parse(JSON.stringify(INITIAL_WEDDING_DATA))));
-      let merged = mergeData(base, forCloud(appData), remote, firstTime ? 'remote' : 'local');
-      if (!same(merged, forCloud(appData))) news = applyRemote(merged);
-      if (got) saveSyncMeta({ base: remote, version, at: got.at, etag: got.etag });
-
-      if (cfg.token && !same(merged, remote)) {
-        updateGistUIStatus('syncing');
-        for (let i = 0; i < 4; i++) {
-          const put = await writeGist(cfg, merged);
-          const raced = put.parent && version && put.parent !== version;
-          saveSyncMeta({ base: merged, version: put.version, at: put.at, etag: null });
-          if (!raced) break;
-          // Pasangan menyimpan di antara bacaan dan simpanan kita: ambil versinya dan gabung semula
-          const theirs = await readGist(cfg, `${cfg.gistId}/${put.parent}`);
-          const both = mergeData(remote, merged, theirs.data, 'local');
-          version = put.version;
-          remote = merged;
-          if (same(both, merged)) break;
-          const now = mergeData(merged, forCloud(appData), both, 'local');
-          news = news.concat(applyRemote(now));
-          merged = now;
+      for (let i = 0; i < 6; i++) {
+        const got = await readRoom(cfg.room);
+        if (getShare().room !== cfg.room) return;
+        if (syncBlocked()) { missed = true; return; }
+        if (!got) throw Object.assign(new Error('data tiada'), { status: 404 });
+        const base = syncMeta ? syncMeta.base : forCloud(syncEvents(JSON.parse(JSON.stringify(INITIAL_WEDDING_DATA))));
+        const mine = forCloud(appData);
+        const merged = mergeData(base, mine, got.data, firstTime ? 'remote' : 'local');
+        if (!same(merged, mine)) news = news.concat(applyRemote(merged));
+        saveSyncMeta({ base: got.data, rev: got.rev });
+        if (same(merged, got.data)) break;
+        updateShareUI('syncing');
+        const next = newRev();
+        if (await writeRoom(cfg.room, merged, next, got.rev)) {
+          saveSyncMeta({ base: merged, rev: next });
+          break;
         }
       }
       syncFails = 0;
-      const c = getGistConfig();
-      if (c.gistId === cfg.gistId) saveGistConfig({ ...c, lastSynced: new Date().toISOString() });
+      const c = getShare();
+      if (c.room === cfg.room) saveShare({ ...c, lastSynced: new Date().toISOString() });
       if (news.length && !firstTime) {
         showToast(`${news[0].who || 'Pasangan'}: ${news[0].what}${news.length > 1 ? ` (dan ${news.length - 1} lagi)` : ''}`, 'info');
       }
     } catch (err) {
       console.warn('Segerak gagal:', err);
       syncFails++;
-      updateGistUIStatus('error');
-      if (syncFails === 1 && [401, 404].includes(err.status) && !strict) showToast('Segerak gagal: ' + syncErrorText(err), 'error');
+      updateShareUI('error');
       if (strict) throw err;
     } finally {
-      isGistSyncing = false;
-      if (syncAgain) { syncAgain = false; triggerGistPushDebounced(); }
+      isSyncing = false;
+      if (syncAgain) { syncAgain = false; queueSync(); }
     }
   }
 
-  function triggerGistPushDebounced() {
-    const cfg = getGistConfig();
-    if (!cfg.token || !cfg.gistId) return;
-    if (gistSyncDebounceTimer) clearTimeout(gistSyncDebounceTimer);
-    gistSyncDebounceTimer = setTimeout(() => syncNow(), 700);
+  function queueSync() {
+    if (!getShare().room) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => syncNow(), 500);
   }
 
+  // Aliran langsung: Firebase memberitahu sebaik sahaja "rev" berubah
+  let stream = null;
+  function startStream() {
+    if (stream) { stream.close(); stream = null; }
+    const { room } = getShare();
+    if (!room || !window.EventSource || document.visibilityState !== 'visible') return;
+    stream = new EventSource(`${CLOUD_URL}/rooms/${room}/rev.json`);
+    stream.addEventListener('put', e => {
+      try {
+        const rev = JSON.parse(e.data).data;
+        if (rev && !(syncMeta && rev === syncMeta.rev)) isSyncing ? (syncAgain = true) : syncNow({ rev });
+      } catch (err) {}
+    });
+  }
   function schedulePoll() {
     clearTimeout(pollTimer);
-    const wait = !getGistConfig().token ? 90000 : POLL_MS * Math.min(8, 2 ** syncFails);
     pollTimer = setTimeout(async () => {
       flushRender();
-      if (getGistConfig().gistId && document.visibilityState === 'visible') await syncNow();
+      if (getShare().room && document.visibilityState === 'visible') {
+        if (stream && stream.readyState === 2) startStream();
+        const pending = syncMeta && !same(syncMeta.base, forCloud(appData));
+        const live = stream && stream.readyState === 1;
+        if (pending || !live || missed) { missed = false; await syncNow(); }
+      }
       schedulePoll();
-    }, wait);
+    }, syncFails ? 8000 : POLL_MS);
   }
+  let missed = false; // perubahan tiba semasa borang terbuka
 
   function startSyncLoop() {
-    const wake = () => { if (document.visibilityState === 'visible') syncNow(); };
+    const wake = () => {
+      if (document.visibilityState === 'visible') { startStream(); syncNow(); }
+      else if (stream) { stream.close(); stream = null; }
+    };
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('online', wake);
+    window.addEventListener('offline', () => { if (getShare().room) updateShareUI('error'); });
     document.addEventListener('focusout', () => setTimeout(flushRender, 150));
+    // Selepas borang ditutup, ambil perubahan yang tertangguh
+    new MutationObserver(() => { if (missed && !syncBlocked()) { missed = false; queueSync(); } flushRender(); })
+      .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
     // Tab lain dalam browser yang sama
     window.addEventListener('storage', e => {
+      if (e.key === SHARE_KEY) { updateShareUI(); startStream(); }
       if (e.key !== STORAGE_KEY && e.key !== SYNC_META_KEY) return;
       syncMeta = loadSyncMeta();
       try {
@@ -3072,14 +3014,16 @@
         if (d && d.expenses && !same(d, appData)) { appData = d; renderPending = true; flushRender(); }
       } catch (err) {}
     });
+    updateShareUI();
+    startStream();
     syncNow();
     schedulePoll();
   }
 
   // --- Siapa ubah apa ---
   function logActivity(what) {
-    const cfg = getGistConfig();
-    if (!cfg.gistId) return;
+    const cfg = getShare();
+    if (!cfg.room) return;
     const entry = { id: 'act_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), who: cfg.who || '', what: String(what).slice(0, 140), at: new Date().toISOString() };
     appData.activity = [entry, ...(appData.activity || [])].slice(0, 40);
   }
@@ -3094,41 +3038,6 @@
     box.querySelector('summary').innerHTML = `<span class="lbl">🔔 Kemas kini terkini</span><span class="last">${line(log[0])}</span>`;
     box.querySelector('ul').innerHTML = log.slice(0, 15).map(a => `<li>${line(a)}</li>`).join('');
   }
-  function setWho(name) {
-    saveGistConfig({ ...getGistConfig(), who: name });
-    closeModal('who-modal');
-    showToast(`Selamat datang, ${name}. Perubahan anda dan pasangan kini dikongsi.`, 'success');
-  }
-
-  function checkUrlForGistConfig() {
-    let syncParam = '';
-    const hash = window.location.hash || '';
-    if (hash && hash.includes('sync=')) {
-      const match = hash.match(/sync=([^&]+)/);
-      if (match) syncParam = match[1];
-    }
-    if (!syncParam && window.location.search) {
-      const params = new URLSearchParams(window.location.search);
-      syncParam = params.get('sync') || '';
-    }
-
-    if (syncParam) {
-      try {
-        const decoded = decodeURIComponent(syncParam);
-        const [token, gistId] = decoded.split(':::');
-        if (gistId) {
-          const old = getGistConfig();
-          if (old.gistId !== gistId.trim()) saveSyncMeta(null);
-          saveGistConfig({ token: token || '', gistId: gistId.trim(), who: old.who || '', lastSynced: null });
-          history.replaceState(null, '', window.location.pathname);
-          if (!old.who) setTimeout(() => openModal('who-modal'), 0);
-        }
-      } catch (e) {
-        console.warn('Ralat membaca URL sync:', e);
-      }
-    }
-  }
-
   function escapeHtml(str) {
     if (!str) return '';
     return String(str)
@@ -3261,6 +3170,7 @@
     });
 
     initSorting();
+    document.getElementById('share-form')?.addEventListener('submit', submitShare);
 
     // Undo / Redo Header Buttons
     const btnUndo = document.getElementById('btn-undo-header');
@@ -3296,7 +3206,6 @@
   }
 
   async function init() {
-    checkUrlForGistConfig();
     renderMasterKPI();
     renderMilestoneTracker();
     renderPhaseBanners();
@@ -3304,7 +3213,6 @@
     renderGuestTable();
     initEvents();
     updateUndoButtonState();
-    updateGistUIStatus();
     await syncReceiptFlags();
 
     switchTab('all');
@@ -3338,17 +3246,14 @@
     exportDataJSON,
     exportDataCSV,
     resetToDefault,
-    openGistSyncModal,
-    saveGistSettings,
-    copyGistShareLink,
-    setWho,
-    disconnectGist,
     handleReceiptAction,
     triggerUploadReceipt,
     openReceiptModal,
     deleteReceiptForExpense,
     promptUploadGeneralReceipt,
     setExpenseStatus,
+    openShareModal,
+    disconnectShare,
     setExpenseSort,
     moveExpenseItem,
     undoLastAction,
