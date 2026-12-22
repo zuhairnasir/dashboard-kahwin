@@ -1145,7 +1145,7 @@
       </table>`;
     };
 
-    if (viewMode !== 'grouped') return `<div class="panel">${table(filteredItems, true)}</div>`;
+    if (viewMode !== 'grouped') return `<div class="panel flat">${table(filteredItems, true)}</div>`;
 
     const groupsMap = new Map();
     filteredItems.forEach(item => {
@@ -1163,7 +1163,7 @@
     const all = sum(filteredItems);
 
     return `<div class="panel">
-      <div class="g-row g-labels" aria-hidden="true"><span></span><span>Bahagian</span><span>Item siap</span><span class="num">Kos (RM)</span><span class="num">Dibayar (RM)</span><span class="num">Baki (RM)</span></div>
+      <div class="g-row g-labels" aria-hidden="true"><span></span><span class="g-name">Perkara</span><span class="g-party">Pihak</span><span class="g-prog">Status</span><span class="num g-cost">Kos (RM)</span><span class="num g-paid">Dah bayar</span><span class="num g-sum">Baki (RM)</span></div>
       <div data-sortable="groups" data-ctx="${ctx}">` + entries.map(([groupTitle, items, t]) => {
       const pct = Math.round(t.done / items.length * 100);
       const groupKey = items[0].groupKey || getStandardGroupKey(groupTitle, items[0]);
@@ -3279,6 +3279,32 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     update();
   }
 
+  // ==================== Ambil versi baharu sendiri ====================
+  // Safari dan ikon Home Screen boleh menyimpan paparan lama, jadi bandingkan versi dan muat semula jika perlu.
+  function initAutoUpdate() {
+    const pick = html => (html.match(/js\/app\.js\?v=([\d.]+)/) || [])[1];
+    const mine = pick(document.querySelector('script[src*="js/app.js"]').getAttribute('src'));
+    let last = 0;
+    const check = async () => {
+      if (document.hidden || Date.now() - last < 60000) return;
+      last = Date.now();
+      try {
+        const res = await fetch(location.pathname + '?semak=' + last, { cache: 'no-store' });
+        if (!res.ok) return;
+        const latest = pick(await res.text());
+        if (!latest || latest === mine) return;
+        const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+        if (syncBlocked() || typing) { last = 0; return; } // jangan ganggu orang yang sedang menaip
+        if (sessionStorage.getItem('wedding_update') === latest) return; // cuba sekali sahaja
+        sessionStorage.setItem('wedding_update', latest);
+        location.replace(location.pathname + '?v=' + latest);
+      } catch (e) {}
+    };
+    document.addEventListener('visibilitychange', check);
+    setInterval(check, 5 * 60000);
+    check();
+  }
+
   // ==================== Cetak seluruh dashboard ====================
   function buildPrint() {
     const root = document.getElementById('print-root');
@@ -3457,6 +3483,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     initSorting();
     initJumpBar();
     initSplit();
+    initAutoUpdate();
     window.addEventListener('beforeprint', buildPrint);
     window.addEventListener('afterprint', () => { document.getElementById('print-root').innerHTML = ''; });
 
