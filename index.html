@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#ffffff">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Yeseva+One&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=7.5">
+  <link rel="stylesheet" href="css/style.css?v=7.6">
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body data-view="expenses">
@@ -161,7 +161,7 @@
             <div class="form-group">
               <label class="form-label" for="modal-exp-pihak">Pihak Penanggung *</label>
               <select class="form-control" id="modal-exp-pihak" required>
-                <option value="Kongsi">Kongsi Bersama</option>
+                <option value="Kongsi">Kongsi Bersama (bahagi dua)</option>
                 <option value="Lelaki">Pihak Lelaki</option>
                 <option value="Perempuan">Pihak Perempuan</option>
               </select>
@@ -207,6 +207,12 @@
               <label class="form-label" for="modal-exp-actual">Harga Sebenar (RM)</label>
               <input type="number" step="0.01" class="form-control" id="modal-exp-actual" placeholder="0.00">
             </div>
+          </div>
+
+          <div class="form-group split-form" id="modal-exp-split" hidden>
+            <label class="form-label" for="modal-exp-share">Bahagian pihak lelaki (%)</label>
+            <input type="number" min="0" max="100" step="any" inputmode="decimal" class="form-control" id="modal-exp-share" value="50">
+            <output id="modal-exp-split-out"></output>
           </div>
 
           <div class="form-row">
@@ -444,10 +450,10 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Core Scripts -->
-  <script src="data/weddingData.js?v=7.5"></script>
-  <script src="data/tetamu.js?v=7.5"></script>
-  <script src="js/app.js?v=7.5"></script>
-  <script src="js/pelamin.js?v=7.5"></script>
-  <script src="js/homescreen.js?v=7.5"></script>
+  <script src="data/weddingData.js?v=7.6"></script>
+  <script src="data/tetamu.js?v=7.6"></script>
+  <script src="js/app.js?v=7.6"></script>
+  <script src="js/pelamin.js?v=7.6"></script>
+  <script src="js/homescreen.js?v=7.6"></script>
 </body>
 </html>

@@ -669,8 +669,38 @@
       unpaid = val;
     }
 
+    // Kos bersama: setiap pihak boleh tanda bahagian masing-masing sudah dibayar
+    if (!isPaid && isShared(item) && (item.bayarL || item.bayarP)) {
+      const s = splitShare(item, val);
+      paid = (item.bayarL ? s.Lelaki : 0) + (item.bayarP ? s.Perempuan : 0);
+      unpaid = Math.max(0, val - paid);
+    }
+
     return { budget, actual, val, paid, unpaid, isPaid };
   }
+
+  // --- Kos bersama dibahagi antara lelaki dan perempuan (50/50 jika tidak ditetapkan) ---
+  const isShared = item => item.pihak !== 'Lelaki' && item.pihak !== 'Perempuan';
+  function sharePct(item) {
+    const n = item.bahagiL === undefined || item.bahagiL === null || item.bahagiL === '' ? 50 : Number(item.bahagiL);
+    return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 50;
+  }
+  function splitShare(item, amount) {
+    const L = Math.round(amount * sharePct(item)) / 100;
+    return { Lelaki: L, Perempuan: Math.round((amount - L) * 100) / 100 };
+  }
+  const halfPaid = (item, side) => item.status === 'Selesai' || !!(side === 'Lelaki' ? item.bayarL : item.bayarP);
+  // Jumlah satu item untuk satu pihak sahaja. Tanpa pihak: jumlah penuh.
+  function amountsFor(item, side) {
+    const a = getItemAmounts(item);
+    if ((side !== 'Lelaki' && side !== 'Perempuan') || item.pihak === side) return a;
+    if (!isShared(item)) return { ...a, budget: 0, actual: 0, val: 0, paid: 0, unpaid: 0 };
+    const part = n => splitShare(item, n)[side];
+    const val = part(a.val);
+    const paid = item.bayarL || item.bayarP || a.isPaid ? (halfPaid(item, side) ? val : 0) : part(a.paid);
+    return { ...a, budget: part(a.budget), actual: part(a.actual), val, paid, unpaid: Math.max(0, Math.round((val - paid) * 100) / 100) };
+  }
+  const inParty = (item, side) => side === 'all' || (side === 'Kongsi' ? isShared(item) : item.pihak === side || isShared(item));
 
   // --- Master KPI Calculations ---
   function calculateMasterStats() {
@@ -925,8 +955,8 @@
 
     // Calculate 3-Pillar stats (Lelaki, Perempuan, Kongsi) for current phase
     const pStats = {
-      Lelaki: { total: 0, paid: 0, unpaid: 0, count: 0, unpaidCount: 0 },
-      Perempuan: { total: 0, paid: 0, unpaid: 0, count: 0, unpaidCount: 0 },
+      Lelaki: { total: 0, paid: 0, unpaid: 0, count: 0, unpaidCount: 0, shared: 0 },
+      Perempuan: { total: 0, paid: 0, unpaid: 0, count: 0, unpaidCount: 0, shared: 0 },
       Kongsi: { total: 0, paid: 0, unpaid: 0, count: 0, unpaidCount: 0 }
     };
 
@@ -942,13 +972,16 @@
       totalUnpaid += unpaid;
       if (unpaid > 0) totalUnpaidCount += 1;
 
-      const side = item.pihak || 'Kongsi';
-      if (!pStats[side]) pStats[side] = { total: 0, paid: 0, unpaid: 0, count: 0, unpaidCount: 0 };
-      pStats[side].total += val;
-      pStats[side].count += 1;
-      pStats[side].paid += paid;
-      pStats[side].unpaid += unpaid;
-      if (unpaid > 0) pStats[side].unpaidCount += 1;
+      ['Lelaki', 'Perempuan', 'Kongsi'].forEach(side => {
+        if (!inParty(item, side)) return;
+        const m = amountsFor(item, side), p = pStats[side];
+        p.total += m.val;
+        p.count += 1;
+        p.paid += m.paid;
+        p.unpaid += m.unpaid;
+        if (m.unpaid > 0) p.unpaidCount += 1;
+        if (side !== 'Kongsi' && isShared(item)) p.shared += m.val;
+      });
     });
 
     let phaseTitleText = 'Semua Fasa Majlis';
@@ -965,7 +998,7 @@
     // Calculate available distinct category groups for current phase and party
     const groupsMapAll = new Map();
     phaseItems.forEach(item => {
-      if (activePihakFilter !== 'all' && item.pihak !== activePihakFilter) return;
+      if (!inParty(item, activePihakFilter)) return;
       const grp = item.groupTitle || '✨ Lain-lain Persiapan';
       if (!groupsMapAll.has(grp)) {
         groupsMapAll.set(grp, { title: grp, count: 0, actual: 0, paid: 0 });
@@ -999,6 +1032,7 @@
         <i class="track"><i style="width:${w}%"></i></i>
         <small>${p.unpaidCount} item belum bayar</small>
         <small class="r">${formatRM(p.paid)} sudah bayar</small>
+        ${p.shared > 0 ? `<small class="wide">Termasuk ${formatRM(p.shared)} bahagian kos bersama</small>` : ''}
       </button>`;
     };
 
@@ -1018,7 +1052,7 @@
           <h3>👥 Siapa perlu bayar</h3>
           ${partyRow('Lelaki', '🤵 Pihak lelaki', 'c-l')}
           ${partyRow('Perempuan', '👰 Pihak perempuan', 'c-p')}
-          ${partyRow('Kongsi', '🤝 Kos bersama', 'c-k')}
+          ${pStats.Kongsi.total > 0 ? `<button type="button" class="party-shared ${activePihakFilter === 'Kongsi' ? 'on' : ''}" aria-pressed="${activePihakFilter === 'Kongsi'}" onclick="window.dashboardApp.setPartyFilter('${activePihakFilter === 'Kongsi' ? 'all' : 'Kongsi'}')">🤝 Kos bersama ${formatRM(pStats.Kongsi.total)}, sudah dibahagi di atas. <u>${activePihakFilter === 'Kongsi' ? 'Tunjuk semua' : 'Lihat item'}</u></button>` : ''}
         </div>
       </section>
 
@@ -1066,12 +1100,13 @@
       return `<div class="empty"><h3>Tiada item dijumpai</h3><p>Cuba tukar carian atau tapisan, atau tambah item baharu.</p></div>`;
     }
     const manual = expenseSort === 'manual';
-    const cost = i => { const a = getItemAmounts(i); return a.paid + a.unpaid; };
+    const amt = i => amountsFor(i, activePihakFilter);
+    const cost = i => { const a = amt(i); return a.paid + a.unpaid; };
     const sortItems = list => manual ? list : [...list].sort((a, b) =>
-      expenseSort === 'baki' ? getItemAmounts(b).unpaid - getItemAmounts(a).unpaid
+      expenseSort === 'baki' ? amt(b).unpaid - amt(a).unpaid
       : expenseSort === 'kos' ? cost(b) - cost(a)
       : String(a.description).localeCompare(String(b.description), 'ms'));
-    const sum = list => list.reduce((t, i) => { const a = getItemAmounts(i); t.budget += a.budget; t.paid += a.paid; t.unpaid += a.unpaid; t.done += i.status === 'Selesai' ? 1 : 0; return t; }, { budget: 0, paid: 0, unpaid: 0, done: 0 });
+    const sum = list => list.reduce((t, i) => { const a = amt(i); t.budget += a.budget; t.paid += a.paid; t.unpaid += a.unpaid; t.done += i.status === 'Selesai' ? 1 : 0; return t; }, { budget: 0, paid: 0, unpaid: 0, done: 0 });
     const table = (items, showGroup) => {
       const t = sum(items);
       return `
@@ -1138,7 +1173,10 @@
   function renderRowsHTML(items, isAll, showGroupInRow = false) {
     const api = 'window.dashboardApp';
     return items.map(item => {
-      const { budget, actual, val, paid, unpaid, isPaid } = getItemAmounts(item);
+      const { budget, actual, val, paid, unpaid, isPaid } = amountsFor(item, activePihakFilter);
+      const full = getItemAmounts(item).val;
+      const shared = isShared(item) && full > 0;
+      const parts = shared ? splitShare(item, full) : null;
       const isDeposit = item.status === 'Deposit';
       const p = PARTY[item.pihak] || PARTY.Kongsi;
       const name = escapeHtml(item.description);
@@ -1148,14 +1186,17 @@
         <tr class="${isPaid ? 'is-paid' : ''}" data-id="${item.id}" data-phase="${escapeHtml(item.phase || '')}" data-grouptitle="${escapeHtml(item.groupTitle || '')}">
           <td class="t-grip">${expenseSort === 'manual' ? `<button type="button" class="grip" data-grip aria-label="Susun ${name}. Guna anak panah atas dan bawah.">⠿</button>` : ''}</td>
           <td class="t-tick"><button type="button" class="tick-btn ${isPaid ? 'ticked' : ''}" aria-pressed="${isPaid}" aria-label="${isPaid ? 'Tandakan belum' : 'Tandakan siap'}: ${name}" onclick="${api}.quickToggleStatus('${item.id}')"></button></td>
-          <td class="t-name"><b>${name}</b>${showGroupInRow ? `<small>${groupIcon(item.groupTitle)} ${escapeHtml(cleanTitle(item.groupTitle || item.category))}</small>` : ''}${item.notes ? `<small class="note">📝 ${escapeHtml(item.notes)}</small>` : ''}</td>
+          <td class="t-name"><b>${name}</b>${showGroupInRow ? `<small>${groupIcon(item.groupTitle)} ${escapeHtml(cleanTitle(item.groupTitle || item.category))}</small>` : ''}${item.notes ? `<small class="note">📝 ${escapeHtml(item.notes)}</small>` : ''}${shared ? `<span class="split">${['Lelaki', 'Perempuan'].map(side => {
+            const ok = halfPaid(item, side);
+            return `<button type="button" class="half ${ok ? 'ok' : ''}" aria-pressed="${ok}" aria-label="Bahagian ${side.toLowerCase()} ${formatRM(parts[side])}, ${ok ? 'sudah bayar' : 'belum bayar'}: ${name}" onclick="${api}.toggleHalfPaid('${item.id}', '${side}')">${PARTY[side].icon} ${formatNum(parts[side])} <em>${ok ? '✅ dah bayar' : '⏳ belum'}</em></button>`;
+          }).join('')}</span>` : ''}</td>
           ${isAll ? `<td class="t-phase">${PHASE_ICON[item.phase] || ''} ${escapeHtml((EVENTS.find(e => e.id === item.phase) || {}).title || item.phaseTitle || '')}</td>` : ''}
           <td class="t-party">${p.icon} ${p.label}</td>
           <td class="num t-bud">${budget > 0 ? formatNum(budget) : '-'}</td>
-          <td class="num t-cost ${actual > budget && budget > 0 ? 'over' : actual > 0 || isPaid ? '' : 'est'}">${formatNum(val)}${actual === 0 && val > 0 && !isPaid ? '<small>anggaran</small>' : ''}</td>
+          <td class="num t-cost ${actual > budget && budget > 0 ? 'over' : actual > 0 || isPaid ? '' : 'est'}">${formatNum(val)}${actual === 0 && val > 0 && !isPaid ? '<small>anggaran</small>' : ''}${shared && val !== full ? `<small>dari ${formatNum(full)}</small>` : ''}</td>
           <td class="t-stat"><select class="stat ${st}" aria-label="Status ${name}" onchange="${api}.setExpenseStatus('${item.id}', this.value)">
             ${opt('Belum', '⏳ Belum', !isPaid && !isDeposit)}${opt('Deposit', '🟣 Deposit', isDeposit)}${opt('Selesai', '✅ Selesai', isPaid)}</select>
-            ${isDeposit && paid > 0 ? `<small>baki ${formatNum(unpaid)}</small>` : ''}</td>
+            ${!isPaid && paid > 0 && unpaid > 0 ? `<small>baki ${formatNum(unpaid)}</small>` : ''}</td>
           <td class="t-act">
             <button type="button" class="ib" aria-label="Ubah ${name}" title="Ubah" onclick="${api}.openEditExpenseModal('${item.id}')">✏️</button>
             <details class="more"><summary aria-label="Tindakan lain untuk ${name}"></summary>
@@ -1258,7 +1299,7 @@
       if (activeCategoryFilter !== 'all' && (item.groupTitle || '✨ Lain-lain Persiapan') !== activeCategoryFilter) {
         return false;
       }
-      if (activePihakFilter !== 'all' && item.pihak !== activePihakFilter) {
+      if (!inParty(item, activePihakFilter)) {
         return false;
       }
       if (expenseFilters.search) {
@@ -1312,6 +1353,7 @@
 
     if (item.status === 'Selesai') {
       item.status = 'Belum';
+      if (item.bayarL || item.bayarP) { item.bayarL = false; item.bayarP = false; }
       showToast(`'${item.description}' ditukar ke Belum Bayar.`, 'info', true);
     } else {
       item.status = 'Selesai';
@@ -1330,6 +1372,39 @@
   }
 
   // --- Status terus dari senarai ---
+  // Tanda bahagian satu pihak dalam kos bersama. Bila dua-dua sudah bayar, item terus jadi Selesai.
+  function toggleHalfPaid(id, side) {
+    const item = appData.expenses.find(e => e.id === id);
+    if (!item) return;
+    const now = { Lelaki: halfPaid(item, 'Lelaki'), Perempuan: halfPaid(item, 'Perempuan') };
+    now[side] = !now[side];
+    const who = side === 'Lelaki' ? 'lelaki' : 'perempuan';
+    pushHistoryState(`${now[side] ? 'Tanda bayar' : 'Buang tanda bayar'} bahagian ${who} '${item.description}'`);
+    const wasDone = item.status === 'Selesai';
+    item.bayarL = now.Lelaki;
+    item.bayarP = now.Perempuan;
+    if (now.Lelaki && now.Perempuan) {
+      item.status = 'Selesai';
+      if (!Number(item.actual) && item.budget > 0) item.actual = item.budget;
+    } else if (wasDone) item.status = 'Belum';
+    saveData();
+    const y = window.scrollY;
+    renderExpensesView();
+    updateHeaderSummary();
+    renderMilestoneTracker();
+    window.scrollTo({ top: y, behavior: 'instant' });
+    showToast(now.Lelaki && now.Perempuan ? `'${item.description}' sudah dibayar penuh ✅` : `Bahagian ${who} '${item.description}': ${now[side] ? 'sudah bayar' : 'belum bayar'}.`, 'success', true);
+  }
+
+  // Borang: tunjuk pembahagian hanya untuk kos bersama
+  function updateSplitPreview() {
+    const v = id => document.getElementById(id).value;
+    const wrap = document.getElementById('modal-exp-split');
+    wrap.hidden = v('modal-exp-pihak') !== 'Kongsi';
+    const s = splitShare({ bahagiL: v('modal-exp-share') }, parseFloat(v('modal-exp-actual')) || parseFloat(v('modal-exp-budget')) || 0);
+    document.getElementById('modal-exp-split-out').textContent = `🤵 Lelaki ${formatRM(s.Lelaki)}   👰 Perempuan ${formatRM(s.Perempuan)}`;
+  }
+
   function setExpenseStatus(id, status) {
     const item = appData.expenses.find(e => e.id === id);
     if (!item || item.status === status) return;
@@ -1947,6 +2022,7 @@
     document.getElementById('modal-exp-budget').value = '';
     document.getElementById('modal-exp-actual').value = '';
 
+    document.getElementById('modal-exp-share').value = 50;
     // Auto-set pihak based on initial selected group
     handleModalGroupChange(document.getElementById('modal-exp-grouptitle')?.value);
 
@@ -1988,6 +2064,7 @@
       else if (presetGroupTitle.includes('Lelaki')) pihakSelect.value = 'Lelaki';
       else pihakSelect.value = 'Kongsi';
     }
+    updateSplitPreview();
   }
 
   function openEditExpenseModal(expenseId) {
@@ -2013,6 +2090,7 @@
     document.getElementById('modal-exp-budget').value = item.budget || '';
     document.getElementById('modal-exp-actual').value = item.actual || '';
     document.getElementById('modal-exp-pihak').value = item.pihak || 'Kongsi';
+    document.getElementById('modal-exp-share').value = sharePct(item);
     document.getElementById('modal-exp-status').value = item.status || 'Belum';
     document.getElementById('modal-exp-notes').value = item.notes || '';
 
@@ -2053,6 +2131,7 @@
       const pihak = document.getElementById('modal-exp-pihak').value;
       const status = document.getElementById('modal-exp-status').value;
       const notes = document.getElementById('modal-exp-notes').value.trim();
+      const share = sharePct({ bahagiL: document.getElementById('modal-exp-share').value });
 
       const phaseObj = appData.phases.find(p => p.id === phase);
       const phaseTitle = phaseObj ? phaseObj.title : phase;
@@ -2098,6 +2177,9 @@
             status,
             notes
           };
+          const saved = appData.expenses[idx];
+          if (pihak === 'Kongsi' && (share !== 50 || saved.bahagiL !== undefined)) saved.bahagiL = share;
+          if ((pihak !== 'Kongsi' || (existingItem.status === 'Selesai' && status !== 'Selesai')) && (saved.bayarL || saved.bayarP)) { saved.bayarL = false; saved.bayarP = false; }
           showToast(`Item '${desc}' berjaya dikemaskini! ✅`, 'success', true);
         }
       } else {
@@ -2118,6 +2200,7 @@
           notes,
           hasReceipt: false
         };
+        if (pihak === 'Kongsi' && share !== 50) newExpenseItem.bahagiL = share;
 
         // Cari item terakhir dalam kumpulan & fasa yang sama supaya item baharu berada di list bawah (bukan di atas)
         let lastIndexInGroup = -1;
@@ -2419,6 +2502,7 @@
   // --- Modal Helpers ---
   function openModal(id) {
     const modal = document.getElementById(id);
+    if (id === 'expense-modal') updateSplitPreview();
     if (modal) modal.classList.add('active');
   }
 
@@ -2495,12 +2579,10 @@
       });
     }
 
-    const pihakSums = { Lelaki: 0, Perempuan: 0, Kongsi: 0 };
+    const pihakSums = { Lelaki: 0, Perempuan: 0 };
     appData.expenses.forEach(e => {
-      const val = Number(e.actual) || Number(e.budget) || 0;
-      if (e.pihak === 'Lelaki') pihakSums.Lelaki += val;
-      else if (e.pihak === 'Perempuan') pihakSums.Perempuan += val;
-      else pihakSums.Kongsi += val;
+      pihakSums.Lelaki += inParty(e, 'Lelaki') ? amountsFor(e, 'Lelaki').val : 0;
+      pihakSums.Perempuan += inParty(e, 'Perempuan') ? amountsFor(e, 'Perempuan').val : 0;
     });
 
     const ctx2 = document.getElementById('chart-pihak-expenses');
@@ -2509,10 +2591,10 @@
       charts.pihakExp = new Chart(ctx2, {
         type: 'doughnut',
         data: {
-          labels: ['Pihak Lelaki', 'Pihak Perempuan', 'Kongsi Bersama'],
+          labels: ['Pihak Lelaki', 'Pihak Perempuan'],
           datasets: [{
-            data: [pihakSums.Lelaki, pihakSums.Perempuan, pihakSums.Kongsi],
-            backgroundColor: ['#7a4156', '#d58ba2', '#a58bbd'],
+            data: [pihakSums.Lelaki, pihakSums.Perempuan],
+            backgroundColor: ['#7a4156', '#d58ba2'],
             borderWidth: 2,
             borderColor: '#ffffff'
           }]
@@ -3053,12 +3135,12 @@
   function buildPrint() {
     const root = document.getElementById('print-root');
     const e = escapeHtml;
-    const cost = list => list.reduce((t, i) => { const a = getItemAmounts(i); t.budget += a.budget; t.paid += a.paid; t.due += a.unpaid; t.done += i.status === 'Selesai' ? 1 : 0; return t; }, { budget: 0, paid: 0, due: 0, done: 0 });
+    const cost = (list, side) => list.reduce((t, i) => { const a = amountsFor(i, side); t.budget += a.budget; t.paid += a.paid; t.due += a.unpaid; t.done += i.status === 'Selesai' ? 1 : 0; return t; }, { budget: 0, paid: 0, due: 0, done: 0 });
     const nums = t => `<td class="n">${formatNum(t.budget)}</td><td class="n">${formatNum(t.paid + t.due)}</td><td class="n">${formatNum(t.paid)}</td><td class="n">${formatNum(t.due)}</td>`;
     const heads = '<th class="n">Bajet RM</th><th class="n">Kos RM</th><th class="n">Dibayar RM</th><th class="n">Baki RM</th>';
     const all = cost(appData.expenses);
     const byEvent = EVENTS.map(ev => ({ ev, items: appData.expenses.filter(i => i.phase === ev.id) }));
-    const parties = [['Lelaki', 'Pihak lelaki'], ['Perempuan', 'Pihak perempuan'], ['Kongsi', 'Kos bersama']];
+    const parties = [['Lelaki', 'Pihak lelaki'], ['Perempuan', 'Pihak perempuan'], ['Kongsi', 'Kos bersama (sudah termasuk di atas)']];
     const partyOf = i => PARTY[i.pihak] ? i.pihak : 'Kongsi';
 
     const summary = `
@@ -3070,7 +3152,7 @@
       </tbody><tfoot><tr><td colspan="2">Jumlah</td><td class="n">${all.done}/${appData.expenses.length}</td>${nums(all)}</tr></tfoot></table>
       <h2>Ringkasan ikut pihak</h2>
       <table><thead><tr><th>Pihak</th><th class="n">Item siap</th>${heads}</tr></thead><tbody>
-        ${parties.map(([k, label]) => { const list = appData.expenses.filter(i => partyOf(i) === k), t = cost(list); return `<tr><td><b>${label}</b></td><td class="n">${t.done}/${list.length}</td>${nums(t)}</tr>`; }).join('')}
+        ${parties.map(([k, label]) => { const list = appData.expenses.filter(i => inParty(i, k)), t = cost(list, k); return `<tr><td><b>${label}</b></td><td class="n">${t.done}/${list.length}</td>${nums(t)}</tr>`; }).join('')}
       </tbody></table>`;
 
     const expenses = byEvent.map(({ ev, items }) => {
@@ -3080,7 +3162,7 @@
         const t = cost(list);
         return `<tbody><tr class="g"><td colspan="3">${e(cleanTitle(title))}</td>${nums(t)}<td>${t.done}/${list.length} siap</td></tr>` + list.map(i => {
           const a = getItemAmounts(i);
-          return `<tr><td class="box">${a.isPaid ? '☑' : '☐'}</td><td>${e(i.description)}${i.notes ? `<small>${e(i.notes)}</small>` : ''}</td><td>${PARTY[partyOf(i)].label}</td><td class="n">${a.budget ? formatNum(a.budget) : '-'}</td><td class="n">${a.val ? formatNum(a.val) : '-'}</td><td class="n">${a.paid ? formatNum(a.paid) : '-'}</td><td class="n">${a.unpaid ? formatNum(a.unpaid) : '-'}</td><td>${a.isPaid ? 'Selesai' : i.status === 'Deposit' ? 'Deposit' : 'Belum'}</td></tr>`;
+          return `<tr><td class="box">${a.isPaid ? '☑' : '☐'}</td><td>${e(i.description)}${i.notes ? `<small>${e(i.notes)}</small>` : ''}</td><td>${PARTY[partyOf(i)].label}${isShared(i) && a.val ? ['Lelaki', 'Perempuan'].map(w => `<small>${w} ${formatNum(splitShare(i, a.val)[w])}${halfPaid(i, w) ? ' ☑' : ''}</small>`).join('') : ''}</td><td class="n">${a.budget ? formatNum(a.budget) : '-'}</td><td class="n">${a.val ? formatNum(a.val) : '-'}</td><td class="n">${a.paid ? formatNum(a.paid) : '-'}</td><td class="n">${a.unpaid ? formatNum(a.unpaid) : '-'}</td><td>${a.isPaid ? 'Selesai' : i.status === 'Deposit' ? 'Deposit' : 'Belum'}</td></tr>`;
         }).join('') + '</tbody>';
       }).join('');
       return `<section><h2>Belanja: ${ev.title}</h2><p class="sub">${ev.date}, ${ev.venue}</p>
@@ -3136,6 +3218,7 @@
     });
 
     const expForm = document.getElementById('expense-form');
+    ['input', 'change'].forEach(t => expForm.addEventListener(t, updateSplitPreview));
     if (expForm) expForm.addEventListener('submit', handleSaveExpense);
 
     const gstForm = document.getElementById('guest-form');
@@ -3276,6 +3359,8 @@
   }
 
   window.dashboardApp = {
+    toggleHalfPaid,
+    updateSplitPreview,
     switchTab,
     setPartyFilter,
     setCategoryFilter,

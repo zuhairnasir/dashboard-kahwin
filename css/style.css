@@ -234,7 +234,17 @@ span.grip { cursor: default; }
 #jump-top { width: 44px; padding: 0; font-size: 20px; color: var(--mauve); flex: none; }
 .has-jump .group-card:not(.collapsed) > .g-bar { top: 117px; }
 
+/* Kos bersama dibahagi */
+.party .wide { grid-column: 1 / -1; } .party-name { white-space: nowrap; }
+.party-shared { display: block; width: calc(100% + 24px); margin: 6px -12px 0; padding: 10px 12px; min-height: 44px; border-radius: 10px; text-align: start; font-size: 14px; color: var(--muted); }
+.party-shared:hover { background: var(--blush-soft); } .party-shared.on { background: var(--blush-soft); box-shadow: inset 0 0 0 2px var(--mauve); } .party-shared u { color: var(--mauve); font-weight: 600; }
+.split { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.half { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 99px; background: #fff; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.half:hover { border-color: var(--mauve); } .half em { font-style: normal; font-weight: 500; color: var(--muted); } .half.ok { background: var(--leaf-soft); border-color: #bcd0b6; } .half.ok em { color: #3f5f3a; }
+.split-form output { display: block; margin-top: 6px; font-weight: 600; white-space: pre-wrap; }
+
 @media (max-width: 860px) {
+  .half { min-height: 44px; }
   .bar .wrap { flex-wrap: wrap; gap: 0 12px; padding-top: 4px; } .brand { flex: 1; } .bar nav { order: 3; flex: 1 0 100%; height: 46px; justify-content: space-between; } .nav-tab-btn { padding: 0 8px; }
   .events { grid-template-columns: 1fr 1fr; } .event:nth-child(2) { border-inline-end: 0; } .event:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
   .money { grid-template-columns: 1fr; gap: 28px; padding: 28px 0; }
