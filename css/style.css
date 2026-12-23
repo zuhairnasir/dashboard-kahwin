@@ -245,6 +245,17 @@ span.grip { cursor: default; }
   .panel { --w-party: 108px; --w-cost: 86px; --w-paid: 104px; --w-stat: 124px; --w-act: 88px; }
 }
 
+/* Tetamu ikut kumpulan */
+.gst-head #guest-filtered-count { margin-inline-end: auto; } .gst-sort select { min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.on-phone { display: none; font-style: normal; font-weight: 400; } .gst .gk { display: flex; align-items: center; gap: 10px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; } .gst .gk .track { width: 72px; flex: none; }
+.gst .gp { font-weight: 700; } .gst .gq, .gst .gh { color: var(--muted); } .g-acts { display: flex; flex-wrap: wrap; gap: 0 20px; padding: 4px 16px 10px 56px; } .g-acts .link { min-height: 44px; }
+.gst .group-card:last-child, .gst .group-card:last-child .g-bar { border-radius: 0 0 11px 11px; border-bottom: 0; }
+@media (min-width: 861px) {
+  .gst .g-row { grid-template-columns: 20px minmax(0, 1fr) 100px 64px 184px 286px; padding-inline-start: 18px; }
+  .gst .g-row .g-name { grid-column: 2; } .gst .gq, .gst .gp { padding-inline-end: 8px; } .gst .gk { padding-inline-start: 24px; } .gst .gk, .gst .gh { font-size: 15px; } .gst .gh { padding-inline-start: 24px; }
+  .gst .guests thead th { padding: 0; height: 0; border: 0; line-height: 0; font-size: 0; } .guests .g-kad, .guests .g-att { padding-inline-start: 24px; } .items.guests .g-kad { width: 184px; } .guests .kad { white-space: nowrap; }
+}
+
 /* Bar majlis yang ikut skrol */
 .jump { position: fixed; z-index: 85; inset: 60px 0 auto; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 6px 16px #4a24331a; transform: translateY(-110%); visibility: hidden; transition: transform .18s ease-out, visibility .18s; }
 .jump.on { transform: none; visibility: visible; }
@@ -295,6 +306,11 @@ span.grip { cursor: default; }
   .items tfoot tr { display: flex; justify-content: space-between; padding: 0 14px 0 34px; } .items tfoot td { background: none; } .items tfoot td:first-child { padding-inline-start: 4px; } .items tfoot .num { display: none; } .items tfoot .t-bal { display: block; } .items tfoot .t-bal::before { content: "Baki RM "; } .items tfoot td:last-child { display: none; } .add-row { margin-inline-start: 38px; }
   .guests tbody tr { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr); gap: 4px; } .items.guests td.g-no { grid-area: 1 / 1 / 2 / 2; } .items.guests td.t-name { grid-area: 1 / 2 / 2 / 4; padding-top: 2px; } .g-pax span { display: inline; } .items.guests td.g-pax { grid-area: 2 / 2 / 3 / 3; text-align: start; } .items.guests td.g-side { grid-area: 2 / 3 / 3 / 4; padding-inline-start: 4px !important; } .items.guests td.g-kad { grid-area: 3 / 2 / 4 / 3; } .items.guests td.g-att { grid-area: 3 / 3 / 4 / 4; } .items.guests td.t-act { grid-area: 4 / 2 / 5 / 4; }
   .guests td.empty { grid-column: 1 / -1; }
+  .gst .g-row { grid-template-columns: 14px minmax(0, 1fr) auto; padding: 10px 14px; } .on-phone { display: inline; }
+  .gst .g-name { grid-area: 1 / 2 / 2 / 3; } .gst .gp { grid-area: 1 / 3 / 2 / 4; } .gst .gq { grid-area: 2 / 3 / 3 / 4; font-size: 14px; } .gst .gk { grid-area: 2 / 2 / 3 / 3; font-size: 14px; } .gst .gh { display: none; }
+  .guests tbody tr { grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr); padding: 8px 10px 10px 6px; } .items.guests td.t-name { padding-inline-end: 96px; min-height: 28px; } .items.guests td.g-pax { grid-area: 2 / 2 / 3 / 3; font-weight: 400; color: var(--muted); font-size: 15px; }
+  .items.guests td.t-act { grid-area: 1 / 3 / 3 / 4; justify-self: end; align-self: start; z-index: 1; } .guests .rsvp-select { padding-inline: 8px 2px; } .g-acts { padding: 4px 14px 10px 44px; flex-direction: column; align-items: flex-start; }
+  .gst-head #guest-filtered-count { flex: 1 0 100%; } .gst-sort { flex: 1 1 100%; } .gst-sort select { width: 100%; }
 }
 @media (max-width: 560px) {
   .bar-act button:disabled { display: none !important; } .bar-act button { padding-inline: 9px; }
