@@ -3407,7 +3407,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
         const latest = pick(await res.text());
         if (!latest || latest === mine) return;
         const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
-        if (syncBlocked() || typing) { last = 0; return; } // jangan ganggu orang yang sedang menaip
+        if (syncBlocked() || typing || window.laguMain) { last = 0; return; } // jangan ganggu orang yang sedang menaip
         if (sessionStorage.getItem('wedding_update') === latest) return; // cuba sekali sahaja
         sessionStorage.setItem('wedding_update', latest);
         location.replace(location.pathname + '?v=' + latest);

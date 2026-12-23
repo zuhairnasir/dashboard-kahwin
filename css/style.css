@@ -68,8 +68,9 @@ em, i { font-style: normal; }
 .hero { position: relative; overflow: hidden; height: 440px; background: #f2dde1 url(../assets/pelamin-kain.webp?v=2) center / auto 100% repeat-x; }
 .alun { position: absolute; inset: 0 0 auto; height: 190px; background: url(../assets/pelamin-alun.webp?v=2) 50% 0 / auto 100% repeat-x; }
 .hero .wrap { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 330px; padding-right: 130px; }
-.hero-text { position: relative; z-index: 3; align-self: end; padding-bottom: 116px; text-shadow: 0 0 14px #fbeaee, 0 0 5px #fbeaee; }
+.hero-text { position: relative; z-index: 3; align-self: end; padding-bottom: 86px; text-shadow: 0 0 14px #fbeaee, 0 0 5px #fbeaee; }
 .hero h1 { font-size: clamp(36px, 5.4vw, 60px); line-height: 1.05; }
+.lagu { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 10px; padding: 6px 18px 6px 14px; border-radius: 99px; background: #fffaf7e6; border: 1px solid #dcbac5; font-size: 15px; color: var(--mauve); text-shadow: none; white-space: nowrap; } .lagu:hover { background: #fff; border-color: var(--mauve); } .lagu[aria-pressed=true] { background: var(--mauve); border-color: var(--mauve); color: #fff; } .lagu b { font-weight: 600; }
 .jawi { font-family: 'Amiri', 'Geeza Pro', serif; font-weight: 700; width: fit-content; color: var(--mauve); } h1 + .jawi { font-size: 48px; line-height: 1.5; margin: 6px 0 -4px; } #hero-hijri { font-size: 28px; line-height: 1.6; margin-top: 2px; }
 #hero-count { font-size: 22px; font-weight: 600; margin-top: 10px; } #hero-info { font-size: 17px; font-weight: 500; }
 .duo { --k: 330px; position: relative; } .duo img { position: absolute; height: auto; }
@@ -319,7 +320,7 @@ span.grip { cursor: default; }
   .recent summary { flex-wrap: wrap; position: relative; padding-inline-end: 40px; } .recent summary::after { position: absolute; right: 18px; top: 20px; } .recent .last { flex-basis: 100%; }
   .wrap { padding: 0 16px; }
   .hero { height: 390px; } .alun { height: 112px; } .hero .wrap { grid-template-columns: minmax(0, 1fr) 176px; padding-right: 16px; } .duo { --k: 190px; } .orang { left: -12px; top: 70px; }
-  .b-kiri { left: -46px; width: 130px; } .b-kanan { right: -92px; } .b-atas { right: -52px; top: -22px; } .b-bawah { height: 58px; } .b-bawah.belakang { height: 74px; } .hero-text { padding-bottom: 82px; }
+  .b-kiri { left: -46px; width: 130px; } .b-kanan { right: -92px; } .b-atas { right: -52px; top: -22px; } .b-bawah { height: 58px; } .b-bawah.belakang { height: 74px; } .hero-text { padding-bottom: 60px; }
   .hero h1 { font-size: 34px; } #hero-count { font-size: 18px; } #hero-info { font-size: 15px; } #hero-info span { display: block; } h1 + .jawi { font-size: 34px; } #hero-hijri { font-size: 23px; }
   .event { padding: 12px; font-size: 14px; } .event b { font-size: 16px; }
   .money dl { grid-template-columns: 1fr 1fr; } .tools select { flex: 1 1 40%; max-width: none; } .tools .btn { flex: 1 0 100%; }
