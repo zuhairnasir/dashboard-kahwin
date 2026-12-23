@@ -1,4 +1,4 @@
-// Lagu latar: "Dua Hati", gubahan asal untuk Aisyah & Zuhair. Main sendiri; jika pelayar menyekat, mula pada sentuhan pertama.
+// Lagu latar: "Seri Pelamin", gubahan asal untuk Aisyah & Zuhair. Main sendiri; jika pelayar menyekat, mula pada sentuhan pertama.
 (() => {
   const btn = document.getElementById('btn-lagu');
   if (!btn) return;
@@ -29,7 +29,7 @@
 
   const play = async () => {
     if (!audio) {
-      audio = new Audio('assets/lagu-dua-hati.m4a');
+      audio = new Audio('assets/lagu-seri-pelamin.m4a');
       audio.loop = true;
       audio.addEventListener('pause', () => { if (on && !document.hidden) { on = false; paint(); } });
     }
