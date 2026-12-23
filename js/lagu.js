@@ -23,9 +23,12 @@
       if (end || Math.abs(audio.volume - to) < 0.01) { clearInterval(fade); if (done) done(); }
     }, 50);
   };
-  // Senyap hanya untuk kali ini; bila dashboard dibuka semula, lagu main lagi
-  const remember = v => { try { sessionStorage.setItem('wedding_lagu', v); } catch (e) {} };
-  const stopped = () => { try { return sessionStorage.getItem('wedding_lagu') === 'off'; } catch (e) { return false; } };
+  // Setiap kali dibuka atau di-refresh, lagu main. Kecuali dashboard muat semula sendiri
+  // untuk versi baharu semasa lagu disenyapkan: kekal senyap sekali itu sahaja.
+  const remember = v => { window.laguSenyap = v === 'off'; };
+  const stopped = () => {
+    try { const off = sessionStorage.getItem('wedding_lagu') === 'kekal'; sessionStorage.removeItem('wedding_lagu'); return off; } catch (e) { return false; }
+  };
 
   const play = async () => {
     if (!audio) {
@@ -56,7 +59,7 @@
     busy = false;
   };
   function disarm() { gestures.forEach(g => document.removeEventListener(g, first, true)); }
-  if (stopped()) { btn.hidden = false; paint(); } else {
+  if (stopped()) { btn.hidden = false; remember('off'); paint(); } else {
     gestures.forEach(g => document.addEventListener(g, first, true));
     if (!document.hidden) { busy = true; play().then(ok => { busy = false; if (ok) disarm(); }); }
   }
