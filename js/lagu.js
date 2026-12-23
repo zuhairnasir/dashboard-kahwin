@@ -4,10 +4,13 @@
   if (!btn) return;
   let audio = null, on = false, fade = 0;
 
-  const paint = text => {
-    btn.setAttribute('aria-pressed', on);
-    btn.querySelector('span').textContent = on ? '⏸️' : '🎵';
-    btn.querySelector('b').textContent = text || (on ? 'Hentikan lagu' : 'Pasang lagu');
+  // Ikon kecil hanya muncul selepas lagu mula, untuk senyapkan atau sambung semula
+  const paint = () => {
+    const label = on ? 'Senyapkan lagu' : 'Sambung lagu';
+    btn.textContent = on ? '🔊' : '🔇';
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+    if (on) btn.hidden = false;
     window.laguMain = on;
   };
   // Kuat dan perlahan beransur-ansur (iPhone kekal ikut butang kelantangan telefon)
@@ -20,21 +23,20 @@
       if (end || Math.abs(audio.volume - to) < 0.01) { clearInterval(fade); if (done) done(); }
     }, 50);
   };
-  // Pilihan "Hentikan lagu" diingati pada peranti ini
-  const remember = v => { try { localStorage.setItem('wedding_lagu', v); } catch (e) {} };
-  const stopped = () => { try { return localStorage.getItem('wedding_lagu') === 'off'; } catch (e) { return false; } };
+  // Senyap hanya untuk kali ini; bila dashboard dibuka semula, lagu main lagi
+  const remember = v => { try { sessionStorage.setItem('wedding_lagu', v); } catch (e) {} };
+  const stopped = () => { try { return sessionStorage.getItem('wedding_lagu') === 'off'; } catch (e) { return false; } };
 
-  const play = async auto => {
+  const play = async () => {
     if (!audio) {
       audio = new Audio('assets/lagu-dua-hati.m4a');
       audio.loop = true;
       audio.addEventListener('pause', () => { if (on && !document.hidden) { on = false; paint(); } });
     }
     on = true;
-    if (!auto) paint('Memuatkan...');
     audio.volume = 0;
     try { await audio.play(); if (on) { paint(); fadeTo(0.8); } return true; }
-    catch (e) { on = false; paint(auto ? '' : 'Lagu tidak dapat dimainkan'); return false; }
+    catch (e) { on = false; paint(); return false; }
   };
   btn.addEventListener('click', () => {
     disarm();
@@ -50,13 +52,13 @@
   const first = async ev => {
     if (busy || on || (ev.target.closest && ev.target.closest('#btn-lagu'))) return;
     busy = true;
-    if (await play(true)) disarm();
+    if (await play()) disarm();
     busy = false;
   };
   function disarm() { gestures.forEach(g => document.removeEventListener(g, first, true)); }
-  if (!stopped()) {
+  if (stopped()) { btn.hidden = false; paint(); } else {
     gestures.forEach(g => document.addEventListener(g, first, true));
-    if (!document.hidden) { busy = true; play(true).then(ok => { busy = false; if (ok) disarm(); }); }
+    if (!document.hidden) { busy = true; play().then(ok => { busy = false; if (ok) disarm(); }); }
   }
 
   // Berhenti bila tukar aplikasi, sambung bila kembali
