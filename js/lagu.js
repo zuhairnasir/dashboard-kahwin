@@ -1,4 +1,4 @@
-// Lagu latar: gubahan piano asal untuk Aisyah & Zuhair. Hanya dimuat turun dan berbunyi apabila butang ditekan.
+// Lagu latar: "Dua Hati", gubahan asal untuk Aisyah & Zuhair. Hanya dimuat turun dan berbunyi apabila butang ditekan.
 (() => {
   const btn = document.getElementById('btn-lagu');
   if (!btn) return;
@@ -22,7 +22,7 @@
   };
   const play = async () => {
     if (!audio) {
-      audio = new Audio('assets/lagu.m4a?v=1');
+      audio = new Audio('assets/lagu-dua-hati.m4a');
       audio.loop = true;
       audio.addEventListener('pause', () => { if (on && !document.hidden) { on = false; paint(); } });
     }
