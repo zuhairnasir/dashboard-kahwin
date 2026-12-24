@@ -1,13 +1,16 @@
 // Lagu dashboard untuk semua orang: dimainkan terus daripada YouTube melalui pemain rasminya (kekal kelihatan).
+// Pemain berada di hujung laman. Semasa lagu mula ia muncul sebentar di bucu skrin (syarat YouTube: mesti kelihatan
+// ketika mula), kemudian kembali ke hujung laman dan lagu terus main di semua bahagian.
 // Cuba main sendiri; jika pelayar menyekat, mula pada sentuhan pertama. Lagu peribadi peranti (lagu.js) diutamakan.
 (() => {
-  const VIDEO = 'ayGVhpnUEnc';
-  const card = document.getElementById('lagu-yt'), btn = document.getElementById('btn-lagu'), main = document.getElementById('lagu-yt-main');
+  const VIDEO = '9aXkWJdL3mg';
+  const card = document.getElementById('lagu-yt'), btn = document.getElementById('btn-lagu');
   if (!card || !btn) return;
-  let player = null, ready = false, on = false, allowed = false, armed = false, resume = false, seen = false, userOff = false;
+  let player = null, ready = false, on = false, allowed = false, armed = false, resume = false, userOff = false, dock = 0;
 
-  const inView = () => document.body.dataset.view === 'expenses' || !document.body.dataset.view;
-  const canStart = () => ready && allowed && inView() && !document.hidden && seen;
+  const canStart = () => ready && allowed && !document.hidden;
+  const show = () => { clearTimeout(dock); card.classList.add('mula'); };
+  const tuck = ms => { clearTimeout(dock); dock = setTimeout(() => card.classList.remove('mula'), ms); };
   const paint = () => {
     if (!allowed) return;
     const label = on ? 'Senyapkan lagu' : 'Main lagu';
@@ -15,17 +18,16 @@
     btn.title = label;
     btn.setAttribute('aria-label', label);
     if (ready) btn.hidden = false;
-    main.textContent = on ? 'Senyapkan lagu' : 'Main lagu';
     window.laguMain = on;
   };
-  const start = () => { if (ready && allowed) { player.setVolume(60); player.playVideo(); } };
+  const start = () => { if (ready && allowed) { show(); player.setVolume(60); player.playVideo(); } };
   const toggle = () => {
     if (!ready) return;
     disarm();
     userOff = on;
     window.laguSenyap = on;
     resume = false;
-    if (on) player.pauseVideo(); else start();
+    if (on) { player.pauseVideo(); tuck(0); } else start();
   };
 
   const gestures = ['pointerup', 'touchend', 'click', 'keydown'];
@@ -36,16 +38,13 @@
   const arm = () => { if (!armed) { armed = true; gestures.forEach(g => document.addEventListener(g, first, true)); } };
   function disarm() { armed = false; gestures.forEach(g => document.removeEventListener(g, first, true)); }
 
-  // Berhenti bila tukar aplikasi atau bahagian, sambung bila kembali
+  // Berhenti bila tukar aplikasi, sambung bila kembali
   const follow = () => {
     if (!ready || !allowed) return;
-    if (document.hidden || !inView()) { if (on) { resume = true; player.pauseVideo(); } }
+    if (document.hidden) { if (on) { resume = true; player.pauseVideo(); } }
     else if (resume) { resume = false; start(); }
   };
   document.addEventListener('visibilitychange', follow);
-  new MutationObserver(follow).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
-  new IntersectionObserver(e => { seen = e[e.length - 1].intersectionRatio >= .5; }, { threshold: [0, .5, 1] }).observe(card);
-  main.addEventListener('click', toggle);
 
   const load = () => {
     if (player || document.getElementById('yt-api')) return;
@@ -63,12 +62,13 @@
             let still = false;
             try { still = sessionStorage.getItem('wedding_lagu') === 'kekal'; sessionStorage.removeItem('wedding_lagu'); } catch (e) {}
             if (still) { window.laguSenyap = true; return; }
+            show();
             arm();
             setTimeout(() => { if (canStart() && !on && !userOff) start(); }, 400);
           },
           onStateChange: e => {
-            if (e.data === 1) { on = true; userOff = false; window.laguSenyap = false; disarm(); if (!allowed) player.pauseVideo(); }
-            else if (e.data === 2) { on = false; if (!resume && !document.hidden && inView()) window.laguSenyap = true; }
+            if (e.data === 1) { on = true; userOff = false; window.laguSenyap = false; disarm(); tuck(4000); if (!allowed) player.pauseVideo(); }
+            else if (e.data === 2) { on = false; if (!resume && !document.hidden) window.laguSenyap = true; }
             else return;
             paint();
           },
@@ -85,8 +85,8 @@
     set(yes) {
       if (allowed === yes) return;
       allowed = yes;
-      if (yes) { load(); if (player) card.hidden = false; if (ready) { paint(); arm(); } }
-      else { disarm(); resume = false; if (ready && on) player.pauseVideo(); on = false; card.hidden = true; }
+      if (yes) { load(); if (player) card.hidden = false; if (ready) { paint(); show(); arm(); } }
+      else { disarm(); resume = false; tuck(0); if (ready && on) player.pauseVideo(); on = false; card.hidden = true; }
     }
   };
 })();
