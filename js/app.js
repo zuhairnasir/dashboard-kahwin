@@ -875,11 +875,11 @@
     tikKira();
   }
 
-  // Di telefon, kad kiraan duduk di bawah gambar dan pemain lagu; di skrin besar, di sebelah pengantin
+  // Di telefon, kad kiraan duduk di bawah gambar; di skrin besar, di sebelah pengantin
   const telefon = matchMedia('(max-width: 560px)');
   const letakKira = () => {
-    const list = document.getElementById('hero-kira'), lagu = document.getElementById('lagu-yt');
-    if (telefon.matches) lagu.after(list); else document.querySelector('.hero-text').append(list);
+    const list = document.getElementById('hero-kira');
+    if (telefon.matches) document.querySelector('main.wrap').prepend(list); else document.querySelector('.hero-text').append(list);
   };
   letakKira();
   telefon.addEventListener('change', letakKira);

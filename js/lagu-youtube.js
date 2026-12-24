@@ -1,5 +1,5 @@
-// Lagu dashboard untuk semua orang, melalui pemain rasmi YouTube di bawah gambar pengantin.
-// Main sendiri sebaik dashboard dibuka; jika pelayar menyekat bunyi, mula pada sentuhan pertama.
+// Lagu dashboard untuk semua orang, melalui pemain rasmi YouTube di hujung laman.
+// Mula bila ikon lagu di menu ditekan, atau sendiri bila pemain kelihatan.
 // YouTube: main sendiri hanya apabila lebih separuh pemain kelihatan.
 // Lagu peribadi peranti (lagu.js) diutamakan.
 (() => {
