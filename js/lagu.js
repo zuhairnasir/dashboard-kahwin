@@ -45,6 +45,7 @@
     catch (e) { on = false; paint(); return false; }
   };
   btn.addEventListener('click', () => {
+    if (!song) { if (window.laguKongsi) window.laguKongsi.toggle(); return; }
     disarm();
     if (!on) { remember('on'); play(); return; }
     remember('off');
@@ -76,7 +77,7 @@
     };
   });
   const say = (text, type) => window.dashboardApp && window.dashboardApp.showToast && window.dashboardApp.showToast(text, type || 'success');
-  const label = () => { pick.textContent = song ? '🎵 Tukar lagu' : '🎵 Pilih lagu untuk peranti ini'; drop.hidden = !song; };
+  const label = () => { pick.textContent = song ? '🎵 Tukar lagu' : '🎵 Pilih lagu untuk peranti ini'; drop.hidden = !song; if (window.laguKongsi) window.laguKongsi.set(!song); };
   const reset = () => { on = false; window.laguMain = false; clearInterval(fade); if (audio) { audio.pause(); URL.revokeObjectURL(audio.src); audio = null; } btn.hidden = true; };
 
   pick.addEventListener('click', () => file.click());
