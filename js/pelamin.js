@@ -136,11 +136,22 @@
     gl.readPixels(Math.round((m.x + m.w * .68) * k), Math.round(canvas.height - (m.y + m.h * .45) * k), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     return px[3] < 200;
   }
+  // Gambar biasa dipaparkan dahulu. Kanvas menggantikannya hanya selepas langsir pembuka tiada
+  // dan beberapa bingkai benar-benar dilukis di skrin, supaya pengantin tidak pernah kosong.
+  let bingkai = 0;
+  const statik = () => { bingkai = 0; hero.classList.remove('hidup'); };
+  function tukar(now) {
+    if (document.getElementById('pintu')) return statik();
+    hero.classList.add('lukis');
+    if (++bingkai < 4 || now < semak) return;
+    semak = now + (hero.classList.contains('hidup') ? 2000 : 0);
+    if (kosong()) statik(); else hero.classList.add('hidup');
+  }
   function loop(now) {
     raf = 0;
     if (!visible || document.hidden || !hero.offsetParent) return;
     if (hero.clientWidth !== W || hero.clientHeight !== HT) { layout(); last = 0; }
-    if (now - last > 30) { last = now; draw(now / 1000); if (now > semak) { semak = now + 2000; hero.classList.toggle('hidup', !kosong()); } }
+    if (now - last > 30) { last = now; draw(now / 1000); tukar(now); }
     raf = requestAnimationFrame(loop);
   }
   const wake = () => { if (!raf) raf = requestAnimationFrame(loop); };
@@ -148,14 +159,13 @@
   Promise.all(imgs.map(i => i.decode())).then(() => {
     layout();
     draw(0);
-    hero.classList.toggle('hidup', !kosong());
     new IntersectionObserver(e => { visible = e[0].isIntersecting; if (visible) wake(); }).observe(hero);
     // Lukis semula serta-merta bila laman kembali kelihatan (tukar aplikasi, butang kembali)
-    const segar = () => { if (!document.hidden && hero.clientWidth) { layout(); draw(performance.now() / 1000); hero.classList.toggle('hidup', !kosong()); wake(); } };
+    const segar = () => { if (!document.hidden && hero.clientWidth) { layout(); draw(performance.now() / 1000); statik(); wake(); } };
     document.addEventListener('visibilitychange', segar);
     addEventListener('pageshow', segar);
     new ResizeObserver(() => { if (hero.clientWidth) { layout(); draw(performance.now() / 1000); wake(); } }).observe(hero);
-    canvas.addEventListener('webglcontextlost', () => hero.classList.remove('hidup'));
+    canvas.addEventListener('webglcontextlost', statik);
     window.__pelamin = { draw, layout };
     wake();
   }).catch(e => console.warn('Pelamin statik:', e));
