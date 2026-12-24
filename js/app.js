@@ -861,7 +861,7 @@
         const hij = el('span', 'jawi', e.hijri.replace(/\s*هـ$/, ''));
         hij.lang = 'ar'; hij.dir = 'rtl'; hij.title = e.hijriRumi;
         const tarikh = el('span', '', e.date);
-        if (e.masa) tarikh.append(el('span', 'k-masa', `, ${e.masa}`));
+        if (e.masa) tarikh.append(el('span', 'k-koma', ', '), el('span', 'k-masa', e.masa));
         info.append(tajuk, hij, tarikh);
         if (d > 0) {
           const jam = el('span', 'k-jam', '');

@@ -10,7 +10,7 @@
   const paint = () => {
     if (!allowed) return;
     const label = on ? 'Senyapkan lagu' : 'Main lagu';
-    btn.textContent = on ? '🔊' : '🔇';
+    btn.textContent = on ? '🔊' : '🎵';
     btn.title = label;
     btn.setAttribute('aria-label', label);
     btn.hidden = !ready;

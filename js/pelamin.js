@@ -95,11 +95,14 @@
     cache.set(img.src, t);
     return t;
   }
+  // Kanvas berhenti sebelum kad kiraan di telefon (--kaki); lapisan legap di atas kanvas boleh memotong gambar
+  let HT = 0;
   function layout() {
-    W = hero.clientWidth; H = hero.clientHeight;
+    HT = hero.clientHeight;
+    W = hero.clientWidth; H = Math.round(HT - (parseFloat(getComputedStyle(hero).getPropertyValue('--kaki')) || 0));
     if (!W || !H) return;
     const k = Math.min(2, devicePixelRatio || 1);
-    canvas.width = W * k; canvas.height = H * k;
+    canvas.width = W * k; canvas.height = H * k; canvas.style.height = H + 'px';
     gl.viewport(0, 0, canvas.width, canvas.height);
     const o = hero.getBoundingClientRect();
     items = imgs.map((img, i) => {
@@ -135,7 +138,7 @@
   function loop(now) {
     raf = 0;
     if (!visible || document.hidden || !hero.offsetParent) return;
-    if (hero.clientWidth !== W || hero.clientHeight !== H) { layout(); last = 0; }
+    if (hero.clientWidth !== W || hero.clientHeight !== HT) { layout(); last = 0; }
     if (now - last > 30) { last = now; draw(now / 1000); if (now > semak) { semak = now + 2000; hero.classList.toggle('hidup', !kosong()); } }
     raf = requestAnimationFrame(loop);
   }
