@@ -70,9 +70,7 @@ em, i { font-style: normal; }
 .hero .wrap { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 330px; padding-right: 130px; }
 .hero-text { position: relative; z-index: 3; align-self: end; padding-bottom: 116px; text-shadow: 0 0 14px #fbeaee, 0 0 5px #fbeaee; }
 .hero h1 { font-size: clamp(36px, 5.4vw, 60px); line-height: 1.05; }
-.pemain { position: fixed; z-index: 90; right: 20px; bottom: 20px; width: 220px; background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 12px 32px #4a243333; }
-.pemain-bar { display: flex; align-items: center; justify-content: space-between; padding: 0 0 0 12px; font-size: 15px; line-height: 1.3; } .pemain-bar small { display: block; font-size: 13px; color: var(--muted); } .pemain-bar button { width: 44px; height: 44px; font-size: 18px; color: var(--mauve); }
-.pemain iframe { display: block; width: 100%; height: 200px; border: 0; background: #000; }
+.bar-act .lagu { margin-block: -4px; min-width: 44px; min-height: 44px; padding: 0; border-radius: 99px; font-size: 18px; display: inline-flex; } .bar-act .lagu:hover { background: var(--blush-soft); }
 .jawi { font-family: 'Amiri', 'Geeza Pro', serif; font-weight: 700; width: fit-content; color: var(--mauve); } h1 + .jawi { font-size: 48px; line-height: 1.5; margin: 6px 0 -4px; } #hero-hijri { font-size: 28px; line-height: 1.6; margin-top: 2px; }
 #hero-count { font-size: 22px; font-weight: 600; margin-top: 10px; } #hero-info { font-size: 17px; font-weight: 500; }
 .duo { --k: 330px; position: relative; } .duo img { position: absolute; height: auto; }
@@ -292,7 +290,6 @@ span.grip { cursor: default; }
   .group-card:not(.collapsed) > .g-bar { top: 91px; }
   .has-jump .group-card:not(.collapsed) > .g-bar { top: 91px; }
   .jump { inset: auto 0 0; border: 0; border-top: 1px solid var(--line); box-shadow: 0 -6px 18px #4a24331f; transform: translateY(110%); padding-bottom: env(safe-area-inset-bottom); }
-  .pemain { right: 12px; bottom: 12px; width: 202px; } .has-jump .pemain { bottom: 84px; }
   .jump .wrap { padding: 6px 8px; gap: 2px; } #jump-row { gap: 2px; } #jump-row button { flex: 1; flex-direction: column; gap: 1px; padding: 5px 2px; border-radius: 12px; font-size: 13px; line-height: 1.2; min-height: 54px; } #jump-row span { font-size: 19px; } #jump-top { width: 40px; }
   .has-jump .toast-container { bottom: 84px; } .foot { padding-bottom: 24px; }
   .hero { height: 400px; } .alun { height: 160px; } .hero .wrap { grid-template-columns: minmax(0, 1fr) 270px; padding-right: 80px; } .duo { --k: 270px; }
