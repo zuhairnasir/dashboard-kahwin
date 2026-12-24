@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#ffffff">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Figtree:wght@400;500;600;700&family=Yeseva+One&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=9.4">
+  <link rel="stylesheet" href="css/style.css?v=9.5">
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body data-view="expenses">
@@ -28,6 +28,7 @@
       </nav>
       <div class="bar-act">
         <span id="save-state" data-state="syncing" role="status"><i></i><span>Menyimpan</span></span>
+        <button type="button" class="lagu" id="btn-lagu" aria-label="Senyapkan lagu" title="Senyapkan lagu" hidden>🔊</button>
         <button class="mini" id="btn-undo-header" disabled>Buat asal</button>
         <button class="mini" id="btn-redo-header" disabled style="display:none;">Buat semula</button>
         <button class="mini" type="button" onclick="window.dashboardApp.printAll()">Cetak</button>
@@ -132,6 +133,7 @@
       </div>
     </div>
     <p class="foot"><button type="button" class="link" id="hs-link" hidden>📱 Cara letak dashboard di Home Screen</button></p>
+    <p class="foot foot-lagu"><button type="button" class="link" id="lagu-pilih">🎵 Pilih lagu untuk peranti ini</button> <button type="button" class="link" id="lagu-buang" hidden>Buang lagu</button><input type="file" id="lagu-fail" accept="audio/*,.mp3,.m4a" hidden></p>
   </main>
 
   <!-- Modal: Tambah & Kemaskini Perbelanjaan -->
@@ -505,10 +507,11 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Core Scripts -->
-  <script src="data/weddingData.js?v=9.4"></script>
-  <script src="data/tetamu.js?v=9.4"></script>
-  <script src="js/app.js?v=9.4"></script>
-  <script src="js/pelamin.js?v=9.4"></script>
-  <script src="js/homescreen.js?v=9.4"></script>
+  <script src="data/weddingData.js?v=9.5"></script>
+  <script src="data/tetamu.js?v=9.5"></script>
+  <script src="js/app.js?v=9.5"></script>
+  <script src="js/pelamin.js?v=9.5"></script>
+  <script src="js/homescreen.js?v=9.5"></script>
+  <script src="js/lagu.js?v=9.5"></script>
 </body>
 </html>

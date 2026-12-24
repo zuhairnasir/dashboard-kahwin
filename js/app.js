@@ -3410,6 +3410,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
         if (syncBlocked() || typing || (window.laguMain && !ev)) { last = 0; return; } // jangan ganggu orang yang sedang menaip
         if (sessionStorage.getItem('wedding_update') === latest) return; // cuba sekali sahaja
         sessionStorage.setItem('wedding_update', latest);
+        if (window.laguSenyap) sessionStorage.setItem('wedding_lagu', 'kekal');
         location.replace(location.pathname + '?v=' + latest);
       } catch (e) {}
     };
@@ -3655,6 +3656,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
   }
 
   window.dashboardApp = {
+    showToast,
     openSplit,
     toggleHalfPaid,
     updateSplitPreview,
