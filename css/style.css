@@ -70,7 +70,6 @@ em, i { font-style: normal; }
 .hero .wrap { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 330px; padding-right: 130px; }
 .hero-text { position: relative; z-index: 3; align-self: end; padding-bottom: 116px; text-shadow: 0 0 14px #fbeaee, 0 0 5px #fbeaee; }
 .hero h1 { font-size: clamp(36px, 5.4vw, 60px); line-height: 1.05; }
-.bar-act .lagu { margin-block: -4px; min-width: 44px; min-height: 44px; padding: 0; border-radius: 99px; font-size: 18px; display: inline-flex; } .bar-act .lagu:hover { background: var(--blush-soft); }
 .jawi { font-family: 'Amiri', 'Geeza Pro', serif; font-weight: 700; width: fit-content; color: var(--mauve); } h1 + .jawi { font-size: 48px; line-height: 1.5; margin: 6px 0 -4px; } #hero-hijri { font-size: 28px; line-height: 1.6; margin-top: 2px; }
 #hero-count { font-size: 22px; font-weight: 600; margin-top: 10px; } #hero-info { font-size: 17px; font-weight: 500; }
 .duo { --k: 330px; position: relative; } .duo img { position: absolute; height: auto; }
