@@ -7,12 +7,12 @@
   <meta name="description" content="Belanja, bayaran dan senarai tetamu perkahwinan Aisyah &amp; Zuhair.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/ikon-192.png">
-  <link rel="apple-touch-icon" href="assets/ikon-180.png?v=10">
+  <link rel="apple-touch-icon" href="assets/ikon-180.png?v=10.1">
   <meta name="apple-mobile-web-app-title" content="Kahwin A&amp;Z">
   <meta name="theme-color" content="#ffffff">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=EB+Garamond:ital,wght@0,500;0,700;1,500&family=Pinyon+Script&family=Figtree:wght@400;500;600;700&family=Yeseva+One&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=10.0">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Figtree:wght@400;500;600;700&family=Yeseva+One&display=swap">
+  <link rel="stylesheet" href="css/style.css?v=10.1">
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body data-view="expenses">
@@ -43,30 +43,27 @@
   <section class="hero" aria-label="Majlis seterusnya">
     <div class="alun" aria-hidden="true"></div>
     <div class="kelopak" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="wrap">
+      <div class="hero-text">
+        <h1>Aisyah &amp; Zuhair</h1>
+        <p class="jawi" lang="ms-Arab" dir="rtl">عائشة دان زهير</p>
+        <ul class="kira" id="hero-kira" aria-label="Kiraan hari ke setiap majlis"></ul>
+      </div>
+    </div>
     <div class="duo">
-      <img class="b-kiri" data-sway="bunga" src="assets/bunga-tinggi.webp" alt="">
-      <img class="b-kanan flip" data-sway="bunga" src="assets/bunga-tinggi.webp" alt="">
+      <img class="b-kiri" data-sway="bunga" src="assets/bunga-rimbun.webp" alt="">
+      <img class="b-kanan flip" data-sway="bunga" src="assets/bunga-rimbun.webp" alt="">
       <img class="sofa" data-sway="diam" src="assets/sofa.webp" alt="">
-      <img class="orang" data-sway="orang" src="assets/pengantin-kad.webp" width="780" height="830" alt="Ilustrasi Aisyah berjubah putih berenda dengan selendang songket mauve dan jambangan orkid serta lili, bersama Zuhair berbaju Melayu putih dan samping songket yang sama, di hadapan sofa pelamin">
+      <img class="orang" data-sway="orang" src="assets/pengantin-kad.webp?v=2" width="780" height="830" alt="Ilustrasi Aisyah berjubah putih berenda dengan selendang songket mauve dan jambangan orkid serta lili, bersama Zuhair berbaju Melayu putih dan samping songket yang sama, di hadapan sofa pelamin">
     </div>
     <canvas id="pelamin" aria-hidden="true"></canvas>
     <div class="b-bawah belakang" aria-hidden="true"></div>
     <div class="b-bawah" aria-hidden="true"></div>
   </section>
-  <section class="jemputan" aria-label="Majlis seterusnya">
-    <img class="jalar" src="assets/jalar.webp" alt=""><img class="jalar flip" src="assets/jalar.webp" alt="">
-    <p class="bismillah" lang="ar" dir="rtl">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</p>
-    <p class="kad-tajuk" id="kad-tajuk"></p>
-    <h1 class="kad-nama"><span><span class="jawi" lang="ms-Arab" dir="rtl">عائشة</span>Aisyah</span> <i>&amp;</i> <span><span class="jawi" lang="ms-Arab" dir="rtl">زهير</span>Zuhair</span></h1>
-    <div class="kad-tarikh"><span class="garis" id="kad-hari"></span><span class="kad-tengah"><span id="kad-bulan"></span> <b id="kad-hb"></b> <span id="kad-tahun"></span></span><span class="garis" id="kad-masa"></span></div>
-    <p class="kad-hijri"><img src="assets/teratai.webp" alt=""><span class="jawi" id="hero-hijri" lang="ar" dir="rtl"></span><img class="flip" src="assets/teratai.webp" alt=""></p>
-    <p class="kad-tempat" id="hero-info"></p>
-    <p class="kad-kira" id="hero-count"></p>
-  </section>
 
   <main class="wrap">
     <aside class="hs-note" id="hs-note" hidden aria-label="Makluman Home Screen">
-      <img src="assets/ikon-180.png?v=10" width="52" height="52" alt="">
+      <img src="assets/ikon-180.png?v=10.1" width="52" height="52" alt="">
       <p><b>Letak dashboard ini di Home Screen</b><span>Buka terus macam app, tak perlu cari link lagi.</span></p>
       <button type="button" class="btn btn-primary" id="hs-open">Tunjuk cara</button>
       <button type="button" class="hs-x" id="hs-close" aria-label="Tutup makluman">&times;</button>
@@ -508,11 +505,11 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Core Scripts -->
-  <script src="data/weddingData.js?v=10.0"></script>
-  <script src="data/tetamu.js?v=10.0"></script>
-  <script src="js/app.js?v=10.0"></script>
-  <script src="js/pelamin.js?v=10.0"></script>
-  <script src="js/homescreen.js?v=10.0"></script>
-  <script src="js/lagu.js?v=10.0"></script>
+  <script src="data/weddingData.js?v=10.1"></script>
+  <script src="data/tetamu.js?v=10.1"></script>
+  <script src="js/app.js?v=10.1"></script>
+  <script src="js/pelamin.js?v=10.1"></script>
+  <script src="js/homescreen.js?v=10.1"></script>
+  <script src="js/lagu.js?v=10.1"></script>
 </body>
 </html>

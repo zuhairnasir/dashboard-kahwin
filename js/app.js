@@ -18,7 +18,7 @@
   // hijri ikut takwim Malaysia (1 Syawal 1448H = 10 Mac 2027); boleh berganjak sehari ikut cerapan anak bulan
   const EVENTS = [
     { id: 'tunang', title: 'Pertunangan', iso: '2026-09-05', date: '5 September 2026', hijri: '٢٣ ربيع الأول ١٤٤٨ هـ', hijriRumi: '23 Rabiulawal 1448H', venue: 'Teluk Panglima Garang' },
-    { id: 'nikah', title: 'Nikah + Sanding', iso: '2027-03-28', date: '28 Mac 2027', hijri: '١٩ شوال ١٤٤٨ هـ', hijriRumi: '19 Syawal 1448H', masa: '10 pagi – 4 petang', tajuk: 'Majlis Bertaut Kasih', venue: 'Teluk Panglima Garang' },
+    { id: 'nikah', title: 'Nikah + Sanding', iso: '2027-03-28', date: '28 Mac 2027', hijri: '١٩ شوال ١٤٤٨ هـ', hijriRumi: '19 Syawal 1448H', mula: '10:00', masa: '10 pagi – 4 petang', venue: 'Teluk Panglima Garang' },
     { id: 'bertandang', title: 'Bertandang', iso: '2027-04-04', date: '4 April 2027', hijri: '٢٦ شوال ١٤٤٨ هـ', hijriRumi: '26 Syawal 1448H', venue: 'Fatimah Grand Hall' }
   ];
 
@@ -840,34 +840,57 @@
     return Math.round((new Date(y, m - 1, d) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
   }
 
-  function renderMasterKPI() {
+  // Kiraan hari di laman atas, satu baris bagi setiap majlis
+  function renderKira() {
+    const list = document.getElementById('hero-kira');
+    if (!list) return;
+    const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text });
     const next = EVENTS.find(e => daysUntil(e.iso) >= 0);
-    const count = document.getElementById('hero-count');
-    const info = document.getElementById('hero-info');
-    if (count && info) {
-      if (next) {
-        const d = daysUntil(next.iso);
-        const [y, m, day] = next.iso.split('-').map(Number);
-        const put = (id, text) => { document.getElementById(id).textContent = text; };
-        const kira = d === 0 ? 'Hari ini' : `${d} hari lagi`;
-        put('kad-tajuk', next.tajuk || `Majlis ${next.title}`);
-        put('kad-hari', ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'][new Date(y, m - 1, day).getDay()]);
-        put('kad-bulan', next.date.split(' ')[1]);
-        put('kad-hb', day);
-        put('kad-tahun', y);
-        put('kad-masa', next.masa || kira);
-        count.textContent = `${kira} ke ${next.title}`;
-        info.textContent = next.venue;
-        const hij = document.getElementById('hero-hijri');
-        hij.textContent = next.hijri.replace(/\s*هـ$/, '');
-        hij.title = next.hijriRumi;
+    list.dataset.hari = new Date().toDateString();
+    list.replaceChildren(...EVENTS.map(e => {
+      const d = daysUntil(e.iso);
+      const li = el('li', d < 0 ? 'lepas' : e === next ? 'dekat' : '', '');
+      const num = el('span', 'k-hari', '');
+      const info = el('span', 'k-info', '');
+      const tajuk = el('strong', '', e.title);
+      if (d < 0) {
+        num.append(el('b', 'k-kata', '✓'));
+        info.append(tajuk, el('span', '', 'Selesai'));
       } else {
-        count.textContent = 'Selamat pengantin baru';
-        document.getElementById('kad-tajuk').textContent = 'Majlis Bertaut Kasih';
-        document.querySelectorAll('.kad-tarikh, .kad-hijri').forEach(x => { x.hidden = true; });
-        info.textContent = 'Semua majlis sudah selesai.';
+        num.append(el('b', '', d || 'Hari ini'), el('small', '', d ? 'hari' : ''));
+        const hij = el('span', 'jawi', e.hijri.replace(/\s*هـ$/, ''));
+        hij.lang = 'ar'; hij.dir = 'rtl'; hij.title = e.hijriRumi;
+        const tarikh = el('span', '', e.date);
+        if (e.masa) tarikh.append(el('span', 'k-masa', `, ${e.masa}`));
+        info.append(tajuk, hij, tarikh);
+        if (d > 0) {
+          const jam = el('span', 'k-jam', '');
+          jam.dataset.t = new Date(`${e.iso}T${e.mula || '00:00'}:00`).getTime();
+          info.append(jam);
+        }
       }
-    }
+      li.append(num, info);
+      return li;
+    }));
+    tikKira();
+  }
+
+  function tikKira() {
+    const list = document.getElementById('hero-kira');
+    if (!list || document.hidden) return;
+    if (list.dataset.hari !== new Date().toDateString()) return renderKira();
+    const z = n => String(n).padStart(2, '0');
+    const [j, m, sa] = innerWidth <= 560 ? ['j', 'm', 's'] : [' jam', ' minit', ' saat'];
+    list.querySelectorAll('.k-jam').forEach(jam => {
+      const s = Math.max(0, Math.floor((jam.dataset.t - Date.now()) / 1000));
+      jam.closest('li').querySelector('.k-hari b').textContent = Math.floor(s / 86400);
+      jam.textContent = `${z(Math.floor(s / 3600) % 24)}${j} ${z(Math.floor(s / 60) % 60)}${m} ${z(s % 60)}${sa}`;
+    });
+  }
+  setInterval(tikKira, 1000);
+
+  function renderMasterKPI() {
+    renderKira();
     renderActivity();
     const badge = document.getElementById('tab-guest-badge');
     if (badge) badge.textContent = appData.guests.length;
