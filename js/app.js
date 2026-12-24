@@ -19,7 +19,7 @@
   const EVENTS = [
     { id: 'tunang', title: 'Pertunangan', iso: '2026-09-05', date: '5 September 2026', hijri: '٢٣ ربيع الأول ١٤٤٨ هـ', hijriRumi: '23 Rabiulawal 1448H', venue: 'Teluk Panglima Garang' },
     { id: 'nikah', title: 'Nikah + Sanding', iso: '2027-03-28', date: '28 Mac 2027', hijri: '١٩ شوال ١٤٤٨ هـ', hijriRumi: '19 Syawal 1448H', mula: '10:00', masa: '10 pagi – 4 petang', venue: 'Teluk Panglima Garang' },
-    { id: 'bertandang', title: 'Bertandang', iso: '2027-04-04', date: '4 April 2027', hijri: '٢٦ شوال ١٤٤٨ هـ', hijriRumi: '26 Syawal 1448H', venue: 'Fatimah Grand Hall' }
+    { id: 'bertandang', title: 'Bertandang', iso: '2027-04-04', date: '4 April 2027', hijri: '٢٦ شوال ١٤٤٨ هـ', hijriRumi: '26 Syawal 1448H', mula: '11:00', masa: '11 pagi – 4 petang', venue: 'Fatimah Grand Hall' }
   ];
 
   // Selaraskan data yang sudah disimpan dengan butiran majlis di atas
