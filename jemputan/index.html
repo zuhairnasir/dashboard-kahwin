@@ -40,10 +40,10 @@ h2{font-size:32px}
 <style>
 #kad{position:relative;width:100%;max-width:430px;margin:0 auto;background:var(--krim);overflow:clip;box-shadow:0 0 60px rgba(122,63,92,.22);container-type:inline-size}
 #muka{min-height:calc(100vh - var(--bar));min-height:calc(100svh - var(--bar));display:flex;flex-direction:column;align-items:center;background:url(langsir-atas.jpg) top/100% auto no-repeat,url(langsir.jpg) top/100% auto repeat-y}
-#muka{position:relative;padding-top:29cqw}
+#muka{position:relative;padding-top:clamp(56px,17cqw,74px)}
 #muka::before,#muka::after{content:"";position:absolute;z-index:2;top:0;bottom:0;width:11px;background:url(jalur.webp) top/11px auto repeat-y}
 #muka::before{left:0}#muka::after{right:0;transform:scaleX(-1)}
-#muka .t{position:relative;width:min(78cqw,320px);margin:auto;padding:40px 26px 20px}
+#muka .t{position:relative;width:min(78cqw,320px);margin:0 auto auto;padding:40px 26px 20px}
 #muka .gerbang{position:absolute!important;inset:0;width:100%;height:100%;filter:drop-shadow(0 4px 10px rgba(110,60,80,.22))}
 #muka .gerbang *{vector-effect:non-scaling-stroke}
 #muka .hij{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin-top:2px}
@@ -263,7 +263,7 @@ $('wakil').innerHTML=$('wakil2').innerHTML=baris;
 const LAGU='9aXkWJdL3mg',bl=$('btnLagu');
 let pemain=null,sedia=false,main=false,mahu=false,sambung=false,simpan=0;
 const tanda=()=>{bl.classList.toggle('senyap',!main);bl.setAttribute('aria-pressed',String(main));bl.setAttribute('aria-label',main?'Hentikan lagu':'Main lagu')};
-const mainkan=()=>{mahu=true;if(!sedia)return;clearTimeout(simpan);$('yt').classList.add('mula');pemain.setVolume(60);pemain.playVideo();simpan=setTimeout(()=>$('yt').classList.remove('mula'),7000)};
+const mainkan=()=>{mahu=true;if(!sedia)return;clearTimeout(simpan);$('yt').classList.add('mula');pemain.setVolume(60);pemain.playVideo();simpan=setTimeout(()=>$('yt').classList.remove('mula'),5000)};
 window.onYouTubeIframeAPIReady=()=>{pemain=new YT.Player('ytv',{host:'https://www.youtube-nocookie.com',videoId:LAGU,width:'100%',height:'100%',playerVars:{playsinline:1,loop:1,playlist:LAGU,rel:0,origin:location.origin},events:{
   onReady:()=>{sedia=true;if(mahu)mainkan()},
   onStateChange:e=>{if(e.data===1){main=true;clearTimeout(simpan);simpan=setTimeout(()=>$('yt').classList.remove('mula'),4000)}else if(e.data===2)main=false;tanda()},
