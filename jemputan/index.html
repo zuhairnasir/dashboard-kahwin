@@ -43,7 +43,7 @@ h2{font-size:32px}
 #muka{position:relative;padding-top:clamp(56px,17cqw,74px)}
 #muka::before,#muka::after{content:"";position:absolute;z-index:2;top:0;bottom:0;width:11px;background:url(jalur.webp) top/11px auto repeat-y}
 #muka::before{left:0}#muka::after{right:0;transform:scaleX(-1)}
-#muka .t{position:relative;width:min(78cqw,320px);margin:0 auto auto;padding:40px 26px 20px}
+#muka .t{position:relative;width:min(78cqw,320px);margin:auto;padding:40px 26px 20px}
 #muka .gerbang{position:absolute!important;inset:0;width:100%;height:100%;filter:drop-shadow(0 4px 10px rgba(110,60,80,.22))}
 #muka .gerbang *{vector-effect:non-scaling-stroke}
 #muka .hij{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin-top:2px}
@@ -55,13 +55,18 @@ h2{font-size:32px}
 .nama b{display:block;margin-top:3px;font-weight:500;font-size:19px;line-height:1.1;letter-spacing:1px}
 .nama .dan{font:italic 400 27px/1 'EB Garamond',serif;color:#9a5578}
 .wal{display:block;font-size:25px;line-height:1.5;color:var(--ungu)}
+#muka .jam{margin-top:1px;font-size:15px;line-height:1.35}
+#muka .juntai{position:absolute;z-index:1;top:21cqw;width:11.5cqw;height:min(72cqw,46vh);object-fit:cover;object-position:top;-webkit-mask:linear-gradient(transparent,#000 6%,#000 80%,transparent);mask:linear-gradient(transparent,#000 6%,#000 80%,transparent);filter:drop-shadow(0 3px 4px rgba(110,60,80,.18))}
+#muka .juntai.l{left:11px}#muka .juntai.r{right:11px}
+#muka .t{z-index:2}
 #muka .bila{font-weight:600;font-size:16px;line-height:1.3}
-#muka>img{width:100%;height:auto;flex:none}
+#muka>img:not(.juntai){width:100%;height:auto;flex:none}
 @media(min-width:481px){#kad,#yt,#bar,#pintu,dialog{max-width:clamp(350px,60vh,430px)!important}}
 </style>
 <main id="kad">
 <section id="muka">
   <div id="kelopak" aria-hidden="true"></div>
+  <img class="juntai l" src="sulur-kiri.webp" alt=""><img class="juntai r" src="sulur-kanan.webp" alt="">
   <div class="t">
     <svg class="gerbang" viewBox="0 0 300 260" preserveAspectRatio="none" aria-hidden="true"><path id="grb" fill="#fffaf3" stroke="#c79a5e" stroke-width="1.6" d="M3 60C3 41 26 45 42 34 58 23 84 31 104 19 124 8 139 16 150 2 161 16 176 8 196 19 216 31 242 23 258 34 274 45 297 41 297 60V243C288 243 283 248 283 257H17C17 248 12 243 3 243Z"/><path fill="none" stroke="#d9a9b6" stroke-width="1.2" transform="translate(9 9) scale(.94 .933)" d="M3 60C3 41 26 45 42 34 58 23 84 31 104 19 124 8 139 16 150 2 161 16 176 8 196 19 216 31 242 23 258 34 274 45 297 41 297 60V243C288 243 283 248 283 257H17C17 248 12 243 3 243Z"/></svg>
     <p class="ar wal" lang="ar" dir="rtl">وَلِيمَةُ ٱلْعُرْسِ</p>
@@ -69,6 +74,7 @@ h2{font-size:32px}
     <div class="nama"><div><span class="ar" lang="ar" dir="rtl">عائشة</span><b>Aisyah</b></div><span class="dan">&amp;</span><div><span class="ar" lang="ar" dir="rtl">زهير</span><b>Zuhair</b></div></div>
     <p class="bila">Ahad, 28 Mac 2027</p>
     <div class="hij"><img src="awan.webp" alt=""><p class="ar" lang="ms-Arab" dir="rtl">١٩ شوال ١٤٤٨</p><img src="awan_r.webp" alt=""></div>
+    <p class="jam">11 pagi – 4 petang</p>
   </div>
   <img src="pasangan-2.jpg" width="1080" height="928" alt="Ilustrasi Aisyah dan Zuhair di hadapan kerusi pelamin">
 </section>
@@ -146,8 +152,8 @@ h2{font-size:32px}
   <h2>Kehadiran anda</h2>
   <p style="margin-top:12px">Semoga kehadiran serta iringan doa restu para undangan yang dihormati akan menyerikan lagi majlis kami. InsyaAllah, terima kasih.</p>
   <div class="btns" style="margin-top:20px"><button class="btn" data-buka="rsvp">Sahkan kehadiran</button></div>
-  <p style="margin-top:24px">Sebarang pertanyaan atau pengesahan kehadiran, sudilah kiranya menghubungi wakil keluarga kami:</p>
-  <div id="wakil"></div>
+  <p style="margin-top:24px">Sebarang pertanyaan atau pengesahan kehadiran, sudilah kiranya WhatsApp wakil keluarga kami:</p>
+  <div id="wakil" class="wakil"></div>
   <h2 style="margin-top:34px">Ucapan tetamu</h2>
   <div id="dinding" tabindex="0" role="region" aria-label="Ucapan tetamu"><p class="kosong">Ucapan dan doa daripada tetamu akan dipaparkan di sini.</p></div>
   <div class="btns" style="margin-top:14px"><button class="btn b" data-buka="rsvp">Tulis ucapan</button></div>
@@ -164,10 +170,12 @@ h2{font-size:32px}
 <section id="yt" aria-label="Lagu"><div class="ruang"><div class="kotak"><div id="ytv"></div></div></div><p>Berpayung Tuhan, versi orkestra oleh SORA TUNE.<br>Lagu asal Nadin Amizah.</p></section>
 
 <style>
-.orang{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #e6c9d1;text-align:left;line-height:1.25}
-.orang b{display:block}
-.orang i{font-weight:400}
-.orang .btn{min-height:44px;padding:6px 16px;font-size:16px}
+.wakil{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px}
+.wakil a{display:block;padding:6px 2px;text-decoration:none;font-size:13px;line-height:1.35;white-space:nowrap}
+.wakil a+a{border-left:1px solid #e6c9d1}
+.wakil b{display:block;font-size:14px}
+.wakil i{display:block}
+.wakil u{text-underline-offset:3px;text-decoration-color:#c98fa2}
 #bar{position:fixed;z-index:20;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;height:var(--bar);display:grid;grid-template-columns:repeat(5,1fr);background:#fffaf4;border-top:1px solid #dcb8c3}
 #bar button{border:0;background:none;color:var(--ungu);font:500 14px/1.1 'EB Garamond',serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;padding:0}
 #bar svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
@@ -203,7 +211,7 @@ fieldset{border:0;margin:0;padding:0}
 .nota{font-size:16px;line-height:1.4}
 #ralat{color:#a3203f;font-weight:600}
 </style>
-<dialog id="hubungi" aria-labelledby="h1a"><h2 id="h1a" tabindex="-1" autofocus>Hubungi</h2><p>Wakil keluarga pengantin</p><div id="wakil2"></div><button class="btn b tutup">Tutup</button></dialog>
+<dialog id="hubungi" aria-labelledby="h1a"><h2 id="h1a" tabindex="-1" autofocus>Hubungi</h2><p>Wakil keluarga pengantin. Tekan nombor untuk WhatsApp.</p><div id="wakil2" class="wakil"></div><button class="btn b tutup">Tutup</button></dialog>
 <dialog id="kalendar" aria-labelledby="h1b"><h2 id="h1b" tabindex="-1" autofocus>Kalendar</h2><p><strong>Ahad, 28 Mac 2027</strong><br>11.00 pagi – 4.00 petang</p><p class="ar" lang="ms-Arab" dir="rtl" style="font-size:22px">١٩ شوال ١٤٤٨</p><div class="btns" style="margin-top:14px"><a class="btn" id="gcal" target="_blank" rel="noopener">Simpan ke Google Calendar</a></div><button class="btn b tutup">Tutup</button></dialog>
 <dialog id="lokasi" aria-labelledby="h1c"><h2 id="h1c" tabindex="-1" autofocus>Lokasi</h2><p>Lot 2930, Jalan Rajawali, Batu 9 Kebun Baharu, 42500 Telok Panglima Garang, Selangor</p><div class="btns" style="margin-top:14px"><a class="btn" href="https://maps.app.goo.gl/dnWLnH2aHvKWvp5a9?g_st=ic" target="_blank" rel="noopener">Buka Google Maps</a><button class="btn b" id="salin">Salin alamat</button></div><button class="btn b tutup">Tutup</button></dialog>
 <dialog id="rsvp" aria-labelledby="h1d"><h2 id="h1d" tabindex="-1" autofocus>RSVP</h2>
@@ -265,7 +273,7 @@ fieldset{border:0;margin:0;padding:0}
 {
 const $=i=>document.getElementById(i);
 const W=[['HARIAH','016-240 2755','60162402755','Ibu'],['FITRI','018-377 5147','60183775147','Abang'],['RAIHANA','011-1079 6947','601110796947','Kakak']];
-const baris=W.map(([n,t,w,h])=>`<div class="orang"><div><b>${n} <i>(${h})</i></b>${t}</div><a class="btn b" href="https://wa.me/${w}" target="_blank" rel="noopener" aria-label="WhatsApp ${n}">WhatsApp</a></div>`).join('');
+const baris=W.map(([n,t,w,h])=>`<a href="https://wa.me/${w}" target="_blank" rel="noopener" aria-label="WhatsApp ${n}, ${h}, ${t}"><b>${n}</b><i>(${h})</i><u>${t}</u></a>`).join('');
 $('wakil').innerHTML=$('wakil2').innerHTML=baris;
 
 /* lagu */
