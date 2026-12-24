@@ -3455,6 +3455,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
         if (sessionStorage.getItem('wedding_update') === latest) return; // cuba sekali sahaja
         sessionStorage.setItem('wedding_update', latest);
         if (window.laguSenyap) sessionStorage.setItem('wedding_lagu', 'kekal');
+        sessionStorage.setItem('wedding_pintu', 'terbuka'); // muat semula sendiri: jangan tutup langsir semula
         location.replace(location.pathname + '?v=' + latest);
       } catch (e) {}
     };
