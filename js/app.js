@@ -406,8 +406,11 @@
       renderMasterKPI();
       renderMilestoneTracker();
       renderPhaseBanners();
+      window.renderTugas?.();
       if (currentTab === 'guests') {
         renderGuestTable();
+      } else if (currentTab === 'tugas' || currentTab === 'rsvp') {
+        // sudah dilukis
       } else if (currentTab === 'receipts') {
         renderReceiptsGallery();
       } else if (currentTab === 'charts') {
@@ -453,8 +456,11 @@
       renderMasterKPI();
       renderMilestoneTracker();
       renderPhaseBanners();
+      window.renderTugas?.();
       if (currentTab === 'guests') {
         renderGuestTable();
+      } else if (currentTab === 'tugas' || currentTab === 'rsvp') {
+        // sudah dilukis
       } else if (currentTab === 'receipts') {
         renderReceiptsGallery();
       } else if (currentTab === 'charts') {
@@ -959,7 +965,7 @@
     }
 
     document.querySelectorAll('.nav-tab-btn').forEach(btn => {
-      const isExpenseTab = !['guests', 'rsvp', 'receipts', 'charts'].includes(tabId);
+      const isExpenseTab = !['guests', 'rsvp', 'tugas', 'receipts', 'charts'].includes(tabId);
       const on = btn.dataset.tab === tabId || (btn.dataset.tab === 'all' && isExpenseTab);
       btn.classList.toggle('active', on);
       btn.setAttribute('aria-current', on ? 'page' : 'false');
@@ -969,7 +975,7 @@
       pane.classList.remove('active');
     });
 
-    document.body.dataset.view = ['guests', 'rsvp', 'receipts', 'charts'].includes(tabId) ? tabId : 'expenses';
+    document.body.dataset.view = ['guests', 'rsvp', 'tugas', 'receipts', 'charts'].includes(tabId) ? tabId : 'expenses';
     renderMilestoneTracker();
 
     const targetPane = document.getElementById(`tab-pane-${tabId}`);
@@ -979,6 +985,8 @@
 
     if (tabId === 'rsvp') {
       // dilukis oleh js/rsvp.js
+    } else if (tabId === 'tugas') {
+      window.renderTugas?.();
     } else if (tabId === 'guests') {
       renderGuestTable();
     } else if (tabId === 'receipts') {
@@ -3172,11 +3180,21 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
 
   function mergeData(b, l, r, prefer = 'local') {
     b = b || {};
-    const special = ['expenses', 'guests', 'activity', 'groupOrder'];
+    const special = ['expenses', 'guests', 'tugas', 'activity', 'groupOrder'];
     const rest = o => Object.fromEntries(Object.entries(o).filter(([k]) => !special.includes(k)));
     const out = mergeFields(rest(b), rest(l), rest(r), prefer);
     out.expenses = mergeList(b.expenses, l.expenses, r.expenses, prefer);
     out.guests = mergeList(b.guests, l.guests, r.guests, prefer);
+    if (l.tugas || r.tugas) {
+      // Nama digabung satu per satu: dua orang boleh mengisi nama pada tugas yang sama serentak
+      const by = o => new Map((o.tugas || []).map(t => [t.id, t.orang || []]));
+      const B = by(b), L = by(l), R = by(r);
+      out.tugas = mergeList(b.tugas, l.tugas, r.tugas, prefer).map(t => {
+        const bo = B.get(t.id) || [], lo = L.get(t.id), ro = R.get(t.id);
+        if (!lo || !ro || same(lo, ro)) return t;
+        return { ...t, orang: [...new Set([...ro, ...lo])].filter(n => bo.includes(n) ? lo.includes(n) && ro.includes(n) : true) };
+      });
+    }
     if (l.groupOrder || r.groupOrder) out.groupOrder = mergeFields(b.groupOrder, l.groupOrder || {}, r.groupOrder || {}, prefer);
     const log = new Map([...(l.activity || []), ...(r.activity || [])].map(a => [a.id, a]));
     if (log.size) out.activity = [...log.values()].sort((x, y) => x.at < y.at ? 1 : x.at > y.at ? -1 : x.id < y.id ? 1 : -1).slice(0, 40);
@@ -3216,9 +3234,10 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     const y = window.scrollY;
     renderMasterKPI();
     renderMilestoneTracker();
+    window.renderTugas?.();
     if (currentTab === 'guests') renderGuestTable();
     else if (currentTab === 'charts') renderCharts();
-    else if (currentTab !== 'receipts' && currentTab !== 'rsvp') renderExpensesView();
+    else if (!['receipts', 'rsvp', 'tugas'].includes(currentTab)) renderExpensesView();
     window.scrollTo({ top: y, behavior: 'instant' });
   }
 
@@ -3511,7 +3530,13 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
         </table></section>`;
     }).join('');
 
-    root.innerHTML = summary + expenses + guests;
+    const kerja = new Map();
+    (appData.tugas || []).forEach(t => { const k = t.bahagian || 'Lain-lain'; if (!kerja.has(k)) kerja.set(k, []); kerja.get(k).push(t); });
+    const tugas = !kerja.size ? '' : `<section><h2>Agihan tugas: Nikah + Sanding</h2><p class="sub">Belah perempuan, ${appData.tugas.length} tugas</p>
+        <table class="exp"><thead><tr><th></th><th>Tugas</th><th>Nama</th><th>Masa</th></tr></thead>
+        ${[...kerja].map(([k, list]) => `<tbody><tr class="g"><td colspan="4">${e(k)}</td></tr>${list.map(t => `<tr><td class="box">${t.siap ? '☑' : '☐'}</td><td>${e(t.kerja)}${t.nota ? `<small>${e(t.nota)}</small>` : ''}</td><td>${e((t.orang || []).join(', '))}</td><td>${e(t.masa)}</td></tr>`).join('')}</tbody>`).join('')}</table></section>`;
+
+    root.innerHTML = summary + expenses + guests + tugas;
   }
 
   function printAll() {
@@ -3700,7 +3725,17 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     startSyncLoop();
   }
 
+  // --- Agihan tugas (paparan dalam js/tugas.js) ---
+  function changeTugas(label, fn) {
+    pushHistoryState(label);
+    appData.tugas = fn(appData.tugas || []);
+    saveData();
+    window.renderTugas?.();
+  }
+
   window.dashboardApp = {
+    getTugas: () => appData.tugas || [],
+    changeTugas,
     showToast,
     openSplit,
     toggleHalfPaid,

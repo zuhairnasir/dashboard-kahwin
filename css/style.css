@@ -381,3 +381,21 @@ span.grip { cursor: default; }
 .rsvp-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; } .rsvp-top b { flex: 1 1 180px; } .rsvp-top time { font-size: 14px; color: var(--muted); }
 .rsvp-ya { color: var(--leaf); font-weight: 600; } .rsvp-tak { color: var(--rose); font-weight: 600; } .rsvp-list p { margin-top: 4px; color: var(--muted); }
 @media (max-width: 420px) { .nav-tab-btn { padding: 0 4px; font-size: 15px; } }
+
+/* Tab Tugas */
+.guest-sum.tg-sum { grid-template-columns: repeat(4, 1fr); }
+.tg-kepala { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 14px 0 12px; } .tg-kepala > span { flex: 1; color: var(--muted); font-size: 15px; }
+.tg-ikut { display: flex; background: var(--blush-soft); border-radius: 99px; padding: 3px; } .tg-ikut button { min-height: 40px; padding: 4px 16px; border-radius: 99px; font-weight: 600; font-size: 15px; color: var(--muted); } .tg-ikut button[aria-pressed=true] { background: #fff; color: var(--plum); box-shadow: 0 1px 4px #4a243326; }
+.tg-kump { margin-bottom: 14px; } .tg-tajuk { display: flex; align-items: center; gap: 4px 12px; padding: 8px 10px 8px 18px; border-bottom: 1px solid var(--line); } .tg-tajuk h2 { flex: 1; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; } .tg-tajuk span { font-size: 14px; color: var(--muted); white-space: nowrap; }
+.tg-list { list-style: none; } .tg-list li { display: flex; align-items: flex-start; gap: 4px; padding: 8px 10px 10px 8px; border-bottom: 1px solid #f3e6ea; } .tg-list li:last-child { border: 0; }
+.tg-tick { flex: none; width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer; } .tg-tick input { width: 22px; height: 22px; accent-color: var(--leaf); cursor: pointer; }
+.tg-isi { flex: 1; padding-top: 9px; overflow-wrap: anywhere; } .tg-isi > b { font-weight: 600; } .tg-isi > small { display: block; } .tg-list .siap .tg-isi > b { color: var(--muted); text-decoration: line-through; text-decoration-color: #c99aaa; }
+.tg-orang { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.tg-nama { display: inline-flex; align-items: center; min-height: 36px; padding-inline-start: 12px; border-radius: 99px; background: var(--leaf-soft); color: #3c5a3a; font-size: 15px; font-weight: 600; } .tg-nama button { width: 36px; height: 36px; border-radius: 99px; font-size: 19px; line-height: 1; } .tg-nama button:hover { background: #b4ccae; }
+.tg-tambah { min-height: 36px; padding: 2px 12px; border: 1.5px dashed #d9b4c0; border-radius: 99px; font-size: 15px; font-weight: 600; color: var(--mauve); } .tg-tambah:hover { background: var(--blush-soft); } .tg-tambah.kosong { background: var(--blush-soft); }
+.tg-form { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 280px; } .tg-form input { flex: 1 1 160px; max-width: 340px; min-height: 40px; padding: 6px 12px; border: 1.5px solid #dcbac5; border-radius: 10px; }
+.tg-edit { flex: none; } .tg-mula { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+@media (max-width: 860px) { .bar nav { overflow-x: auto; scrollbar-width: none; } .bar nav::-webkit-scrollbar { display: none; } .nav-tab-btn { flex: none; } }
+@media (max-width: 480px) { .nav-tab-btn:not([data-tab=rsvp]) span { display: none; } }
+@media (max-width: 560px) { .guest-sum.tg-sum { grid-template-columns: 1fr 1fr; } .tg-ikut { flex: 1 0 100%; } .tg-ikut button { flex: 1; } }
+@media (max-width: 400px) { .nav-tab-btn { padding: 0 2px; } }
