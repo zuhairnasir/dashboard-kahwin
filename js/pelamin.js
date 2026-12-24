@@ -19,16 +19,16 @@
         q.x += g * .030 * h*h + .006*sin(t*2.0 + p.y*14.0 + seed);
         q.y += .005*sin(t*1.7 + p.x*11.0 + seed);
       } else if (kind < 1.5) {                /* pengantin */
-        float groom = smoothstep(.50, .60, p.x);
+        float groom = smoothstep(.485, .555, p.x);
         float tilt = mix(sin(t*.95), sin(t*.80+1.9), groom);
-        vec2 neck = mix(vec2(.435,.215), vec2(.715,.150), groom);
+        vec2 neck = mix(vec2(.385,.345), vec2(.677,.268), groom);
         float head = 1.0 - smoothstep(neck.y-.035, neck.y+.035, p.y);
-        q = turn(q, neck, radians(mix(2.6, 2.3, groom))*tilt, head);
+        q = turn(q, neck, radians(mix(1.9, 1.8, groom))*tilt, head);
         q.x += (.011*sin(t*.8 + groom*.9)) * h*h;           /* badan beralun */
         q.y -= .0035*sin(t*1.6 + groom*1.5) * smoothstep(.1,.75,h); /* nafas */
-        float veil = smoothstep(.30, .0, p.x) * smoothstep(.16,.5,p.y);
-        q.x += veil*(.030*sin(t*1.3 - p.y*7.0) + .012*sin(t*2.4 - p.y*13.0));
-      } else {                                /* bunga gantung */
+        float veil = smoothstep(.22, .0, p.x) * smoothstep(.35,.7,p.y);
+        q.x += veil*(.016*sin(t*1.3 - p.y*6.0) + .006*sin(t*2.4 - p.y*11.0));
+      } else if (kind < 2.5) {                /* bunga gantung */
         float a = .035*sin(t*.9+seed);
         q = turn(q, vec2(.5,.0), a, 1.0);
         q.x += .006*sin(t*2.1 + p.y*12.0 + seed);
@@ -50,10 +50,10 @@
     void main(){
       vec4 c = texture2D(tex, uv);
       if (kind > .5 && kind < 1.5) {
-        c = lid(c, vec2(266.7,204.), vec2(16.,12.8), .05, blinkA, vec3(.992,.886,.824));
-        c = lid(c, vec2(316.7,210.7), vec2(13.4,12.), .10, blinkA, vec3(.992,.886,.824));
-        c = lid(c, vec2(446.,107.7), vec2(13.6,8.5), -.15, blinkB, vec3(.988,.840,.722));
-        c = lid(c, vec2(496.,98.3), vec2(13.6,8.2), -.05, blinkB, vec3(.988,.840,.722));
+        c = lid(c, vec2(271.6,207.5), vec2(17.6,14.2), -.09, blinkA, vec3(1.,.892,.776));
+        c = lid(c, vec2(328.6,207.5), vec2(15.6,13.6), .02, blinkA, vec3(1.,.892,.776));
+        c = lid(c, vec2(499.2,121.5), vec2(15.6,10.), -.02, blinkB, vec3(.994,.862,.745));
+        c = lid(c, vec2(556.8,121.5), vec2(15.6,10.), .06, blinkB, vec3(.994,.862,.745));
       }
       gl_FragColor = c;
     }`;
@@ -81,7 +81,7 @@
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
 
-  const KIND = { bunga: 0, orang: 1, gantung: 2 };
+  const KIND = { bunga: 0, orang: 1, gantung: 2, diam: 3 };
   const imgs = [...hero.querySelectorAll('img[data-sway]')];
   const cache = new Map();
   let items = [], W = 0, H = 0, raf = 0, last = 0, visible = true;

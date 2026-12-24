@@ -18,7 +18,7 @@
   // hijri ikut takwim Malaysia (1 Syawal 1448H = 10 Mac 2027); boleh berganjak sehari ikut cerapan anak bulan
   const EVENTS = [
     { id: 'tunang', title: 'Pertunangan', iso: '2026-09-05', date: '5 September 2026', hijri: '٢٣ ربيع الأول ١٤٤٨ هـ', hijriRumi: '23 Rabiulawal 1448H', venue: 'Teluk Panglima Garang' },
-    { id: 'nikah', title: 'Nikah + Sanding', iso: '2027-03-28', date: '28 Mac 2027', hijri: '١٩ شوال ١٤٤٨ هـ', hijriRumi: '19 Syawal 1448H', venue: 'Teluk Panglima Garang' },
+    { id: 'nikah', title: 'Nikah + Sanding', iso: '2027-03-28', date: '28 Mac 2027', hijri: '١٩ شوال ١٤٤٨ هـ', hijriRumi: '19 Syawal 1448H', masa: '10 pagi – 4 petang', tajuk: 'Majlis Bertaut Kasih', venue: 'Teluk Panglima Garang' },
     { id: 'bertandang', title: 'Bertandang', iso: '2027-04-04', date: '4 April 2027', hijri: '٢٦ شوال ١٤٤٨ هـ', hijriRumi: '26 Syawal 1448H', venue: 'Fatimah Grand Hall' }
   ];
 
@@ -847,14 +847,24 @@
     if (count && info) {
       if (next) {
         const d = daysUntil(next.iso);
-        count.textContent = d === 0 ? `Hari ini ${next.title}` : `${d} hari lagi ke ${next.title}`;
-        info.replaceChildren(next.date + ', ', Object.assign(document.createElement('span'), { textContent: next.venue }));
+        const [y, m, day] = next.iso.split('-').map(Number);
+        const put = (id, text) => { document.getElementById(id).textContent = text; };
+        const kira = d === 0 ? 'Hari ini' : `${d} hari lagi`;
+        put('kad-tajuk', next.tajuk || `Majlis ${next.title}`);
+        put('kad-hari', ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'][new Date(y, m - 1, day).getDay()]);
+        put('kad-bulan', next.date.split(' ')[1]);
+        put('kad-hb', day);
+        put('kad-tahun', y);
+        put('kad-masa', next.masa || kira);
+        count.textContent = `${kira} ke ${next.title}`;
+        info.textContent = next.venue;
         const hij = document.getElementById('hero-hijri');
-        hij.textContent = next.hijri;
+        hij.textContent = next.hijri.replace(/\s*هـ$/, '');
         hij.title = next.hijriRumi;
       } else {
         count.textContent = 'Selamat pengantin baru';
-        document.getElementById('hero-hijri').textContent = '';
+        document.getElementById('kad-tajuk').textContent = 'Majlis Bertaut Kasih';
+        document.querySelectorAll('.kad-tarikh, .kad-hijri').forEach(x => { x.hidden = true; });
         info.textContent = 'Semua majlis sudah selesai.';
       }
     }
