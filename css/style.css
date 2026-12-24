@@ -352,6 +352,7 @@ span.grip { cursor: default; }
 }
 
 /* Tab RSVP */
+.rsvp-nota { margin: -6px 0 16px; color: var(--muted); }
 .rsvp-link { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px 20px; margin-bottom: 18px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
 .rsvp-link p { flex: 1 1 260px; } .rsvp-link p b { display: block; } .rsvp-link p a { color: var(--mauve); overflow-wrap: anywhere; } .rsvp-link .btn { text-decoration: none; }
 .guest-sum.rsvp-sum { grid-template-columns: repeat(3, 1fr); }
