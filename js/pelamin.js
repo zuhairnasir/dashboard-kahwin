@@ -128,7 +128,7 @@
   function loop(now) {
     raf = 0;
     if (!visible || document.hidden || !hero.offsetParent) return;
-    if (hero.clientWidth !== W || hero.clientHeight !== H) layout();
+    if (hero.clientWidth !== W || hero.clientHeight !== H) { layout(); last = 0; }
     if (now - last > 30) { last = now; draw(now / 1000); }
     raf = requestAnimationFrame(loop);
   }
@@ -140,7 +140,7 @@
     hero.classList.add('hidup');
     new IntersectionObserver(e => { visible = e[0].isIntersecting; if (visible) wake(); }).observe(hero);
     document.addEventListener('visibilitychange', wake);
-    new ResizeObserver(() => { if (hero.clientWidth) { layout(); wake(); } }).observe(hero);
+    new ResizeObserver(() => { if (hero.clientWidth) { layout(); draw(performance.now() / 1000); wake(); } }).observe(hero);
     canvas.addEventListener('webglcontextlost', () => hero.classList.remove('hidup'));
     window.__pelamin = { draw, layout };
     wake();
