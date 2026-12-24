@@ -3,6 +3,7 @@
   const URL_RSVP = 'https://dashboard-kahwin-default-rtdb.asia-southeast1.firebasedatabase.app/rsvp.json';
   const LINK = 'https://zuhairnasir.github.io/nikah-sanding/';
   const $ = id => document.getElementById(id);
+  const UJIAN = 'my1i5i28j0u3vpqw'; // rekod ujian sistem 24 Dis 2026, tidak dikira
   let list = [];
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 
@@ -32,7 +33,7 @@
     try {
       const res = await fetch(URL_RSVP, { cache: 'no-store' });
       if (!res.ok) { paint(false); return; }
-      list = Object.values(await res.json() || {}).filter(r => r && r.nama).sort((a, b) => b.at - a.at);
+      list = Object.entries(await res.json() || {}).filter(([id, r]) => id !== UJIAN && r && r.nama).map(([, r]) => r).sort((a, b) => b.at - a.at);
       paint();
     } catch (e) { if (!list.length) paint(false); }
   }
