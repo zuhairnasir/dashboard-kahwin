@@ -125,11 +125,18 @@
       gl.drawArrays(gl.TRIANGLES, 0, NX * NY * 6);
     });
   }
+  // Jika peranti gagal melukis (kanvas kosong), tunjuk gambar biasa supaya pengantin sentiasa nampak
+  let semak = 0;
+  function kosong() {
+    const m = items.find(x => x.kind === 1), k = canvas.width / W, px = new Uint8Array(4);
+    gl.readPixels(Math.round((m.x + m.w * .68) * k), Math.round(canvas.height - (m.y + m.h * .45) * k), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return px[3] < 200;
+  }
   function loop(now) {
     raf = 0;
     if (!visible || document.hidden || !hero.offsetParent) return;
     if (hero.clientWidth !== W || hero.clientHeight !== H) { layout(); last = 0; }
-    if (now - last > 30) { last = now; draw(now / 1000); }
+    if (now - last > 30) { last = now; draw(now / 1000); if (now > semak) { semak = now + 2000; hero.classList.toggle('hidup', !kosong()); } }
     raf = requestAnimationFrame(loop);
   }
   const wake = () => { if (!raf) raf = requestAnimationFrame(loop); };
@@ -137,7 +144,7 @@
   Promise.all(imgs.map(i => i.decode())).then(() => {
     layout();
     draw(0);
-    hero.classList.add('hidup');
+    hero.classList.toggle('hidup', !kosong());
     new IntersectionObserver(e => { visible = e[0].isIntersecting; if (visible) wake(); }).observe(hero);
     document.addEventListener('visibilitychange', wake);
     new ResizeObserver(() => { if (hero.clientWidth) { layout(); draw(performance.now() / 1000); wake(); } }).observe(hero);
