@@ -950,7 +950,7 @@
     }
 
     document.querySelectorAll('.nav-tab-btn').forEach(btn => {
-      const isExpenseTab = !['guests', 'receipts', 'charts'].includes(tabId);
+      const isExpenseTab = !['guests', 'rsvp', 'receipts', 'charts'].includes(tabId);
       const on = btn.dataset.tab === tabId || (btn.dataset.tab === 'all' && isExpenseTab);
       btn.classList.toggle('active', on);
       btn.setAttribute('aria-current', on ? 'page' : 'false');
@@ -960,7 +960,7 @@
       pane.classList.remove('active');
     });
 
-    document.body.dataset.view = ['guests', 'receipts', 'charts'].includes(tabId) ? tabId : 'expenses';
+    document.body.dataset.view = ['guests', 'rsvp', 'receipts', 'charts'].includes(tabId) ? tabId : 'expenses';
     renderMilestoneTracker();
 
     const targetPane = document.getElementById(`tab-pane-${tabId}`);
@@ -968,7 +968,9 @@
       targetPane.classList.add('active');
     }
 
-    if (tabId === 'guests') {
+    if (tabId === 'rsvp') {
+      // dilukis oleh js/rsvp.js
+    } else if (tabId === 'guests') {
       renderGuestTable();
     } else if (tabId === 'receipts') {
       renderReceiptsGallery();
@@ -3207,7 +3209,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     renderMilestoneTracker();
     if (currentTab === 'guests') renderGuestTable();
     else if (currentTab === 'charts') renderCharts();
-    else if (currentTab !== 'receipts') renderExpensesView();
+    else if (currentTab !== 'receipts' && currentTab !== 'rsvp') renderExpensesView();
     window.scrollTo({ top: y, behavior: 'instant' });
   }
 

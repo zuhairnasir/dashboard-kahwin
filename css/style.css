@@ -350,3 +350,13 @@ span.grip { cursor: default; }
   #print-root small { display: block; font-size: 8pt; color: #6b4654; } #print-root tfoot { display: table-row-group; } #print-root tfoot td, #print-root .g td { font-weight: 700; } #print-root .g td { background: #f7e6eb; -webkit-print-color-adjust: exact; print-color-adjust: exact; break-after: avoid; }
   #print-root .g { break-after: avoid; } #print-root .box { width: 14pt; font-size: 11pt; line-height: 1; }
 }
+
+/* Tab RSVP */
+.rsvp-link { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px 20px; margin-bottom: 18px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.rsvp-link p { flex: 1 1 260px; } .rsvp-link p b { display: block; } .rsvp-link p a { color: var(--mauve); overflow-wrap: anywhere; } .rsvp-link .btn { text-decoration: none; }
+.guest-sum.rsvp-sum { grid-template-columns: repeat(3, 1fr); }
+#tab-pane-rsvp .tools { margin-bottom: 14px; }
+.rsvp-list { list-style: none; } .rsvp-list li { padding: 14px 18px; border-bottom: 1px solid #f3e6ea; overflow-wrap: anywhere; } .rsvp-list li:last-child { border: 0; }
+.rsvp-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; } .rsvp-top b { flex: 1 1 180px; } .rsvp-top time { font-size: 14px; color: var(--muted); }
+.rsvp-ya { color: var(--leaf); font-weight: 600; } .rsvp-tak { color: var(--rose); font-weight: 600; } .rsvp-list p { margin-top: 4px; color: var(--muted); }
+@media (max-width: 420px) { .nav-tab-btn { padding: 0 4px; font-size: 15px; } }
