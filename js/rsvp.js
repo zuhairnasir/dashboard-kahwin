@@ -1,7 +1,7 @@
-// Tab RSVP: jawapan tetamu daripada laman jemputan (jemputan/), dibaca terus daripada Firebase.
+// Tab RSVP: jawapan tetamu daripada laman jemputan (repo nikah-sanding), dibaca terus daripada Firebase.
 (() => {
   const URL_RSVP = 'https://dashboard-kahwin-default-rtdb.asia-southeast1.firebasedatabase.app/rsvp.json';
-  const LINK = 'https://zuhairnasir.github.io/dashboard-kahwin/jemputan/';
+  const LINK = 'https://zuhairnasir.github.io/nikah-sanding/';
   const $ = id => document.getElementById(id);
   let list = [];
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
