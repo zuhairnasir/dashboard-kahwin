@@ -283,9 +283,10 @@ bl.addEventListener('click',()=>{if(main){mahu=false;pemain.pauseVideo();$('yt')
 document.addEventListener('visibilitychange',()=>{if(!sedia)return;if(document.hidden){sambung=main;if(main)pemain.pauseVideo()}else if(sambung){sambung=false;mainkan()}});
 
 /* buka langsir */
+const bawah=['kad','yt','bar'].map($);bawah.forEach(e=>e.inert=true);
 $('pintu').addEventListener('click',()=>{
   if($('pintu').classList.contains('buka'))return;
-  $('pintu').classList.add('buka');document.body.classList.remove('kunci');mainkan();
+  $('pintu').classList.add('buka');bawah.forEach(e=>e.inert=false);document.body.classList.remove('kunci');mainkan();
   setTimeout(()=>{$('pintu').hidden=true;$('pintu').style.display='none'},2100);
   $('kelopak').innerHTML=Array.from({length:9},(_,i)=>`<b style="left:${(i*41+7)%96}%;animation-duration:${11+i*37%8}s;animation-delay:${-(i*2.300)}s;opacity:${.5+i%3*.15}"></b>`).join('');
 });
