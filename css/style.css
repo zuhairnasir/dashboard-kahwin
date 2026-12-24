@@ -68,12 +68,11 @@ em, i { font-style: normal; }
 .hero { position: relative; overflow: hidden; height: 440px; background: #f2dde1 url(../assets/pelamin-kain.webp?v=2) center / auto 100% repeat-x; }
 .alun { position: absolute; inset: 0 0 auto; height: 190px; background: url(../assets/pelamin-alun.webp?v=2) 50% 0 / auto 100% repeat-x; }
 .hero .wrap { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 330px; padding-right: 130px; }
-.hero-text { position: relative; z-index: 3; align-self: end; padding-bottom: 86px; text-shadow: 0 0 14px #fbeaee, 0 0 5px #fbeaee; }
+.hero-text { position: relative; z-index: 3; align-self: end; padding-bottom: 116px; text-shadow: 0 0 14px #fbeaee, 0 0 5px #fbeaee; }
 .hero h1 { font-size: clamp(36px, 5.4vw, 60px); line-height: 1.05; }
-.lagu-kami { min-height: 44px; margin-top: 8px; padding: 6px 18px 6px 14px; border-radius: 99px; background: #fffaf7e6; border: 1px solid #dcbac5; font-size: 15px; color: var(--mauve); text-shadow: none; white-space: nowrap; } .lagu-kami:hover { background: #fff; border-color: var(--mauve); } .lagu-kami b { font-weight: 600; }
-.pemain { position: fixed; z-index: 90; right: 20px; bottom: 20px; width: 340px; max-width: calc(100vw - 24px); background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 12px 32px #4a243333; }
-.pemain-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px 6px 14px; line-height: 1.3; } .pemain-bar small { display: block; font-size: 13px; color: var(--muted); } .pemain-bar button { width: 44px; height: 44px; font-size: 18px; color: var(--mauve); }
-.pemain iframe { display: block; width: 100%; height: 220px; border: 0; background: #000; } .pemain a { display: block; padding: 10px 14px; font-size: 14px; color: var(--mauve); }
+.pemain { position: fixed; z-index: 90; right: 20px; bottom: 20px; width: 220px; background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 12px 32px #4a243333; }
+.pemain-bar { display: flex; align-items: center; justify-content: space-between; padding: 0 0 0 12px; font-size: 15px; line-height: 1.3; } .pemain-bar small { display: block; font-size: 13px; color: var(--muted); } .pemain-bar button { width: 44px; height: 44px; font-size: 18px; color: var(--mauve); }
+.pemain iframe { display: block; width: 100%; height: 200px; border: 0; background: #000; }
 .jawi { font-family: 'Amiri', 'Geeza Pro', serif; font-weight: 700; width: fit-content; color: var(--mauve); } h1 + .jawi { font-size: 48px; line-height: 1.5; margin: 6px 0 -4px; } #hero-hijri { font-size: 28px; line-height: 1.6; margin-top: 2px; }
 #hero-count { font-size: 22px; font-weight: 600; margin-top: 10px; } #hero-info { font-size: 17px; font-weight: 500; }
 .duo { --k: 330px; position: relative; } .duo img { position: absolute; height: auto; }
@@ -293,7 +292,7 @@ span.grip { cursor: default; }
   .group-card:not(.collapsed) > .g-bar { top: 91px; }
   .has-jump .group-card:not(.collapsed) > .g-bar { top: 91px; }
   .jump { inset: auto 0 0; border: 0; border-top: 1px solid var(--line); box-shadow: 0 -6px 18px #4a24331f; transform: translateY(110%); padding-bottom: env(safe-area-inset-bottom); }
-  .pemain { right: 12px; bottom: 12px; width: 300px; } .pemain iframe { height: 200px; } .has-jump .pemain { bottom: 84px; }
+  .pemain { right: 12px; bottom: 12px; width: 202px; } .has-jump .pemain { bottom: 84px; }
   .jump .wrap { padding: 6px 8px; gap: 2px; } #jump-row { gap: 2px; } #jump-row button { flex: 1; flex-direction: column; gap: 1px; padding: 5px 2px; border-radius: 12px; font-size: 13px; line-height: 1.2; min-height: 54px; } #jump-row span { font-size: 19px; } #jump-top { width: 40px; }
   .has-jump .toast-container { bottom: 84px; } .foot { padding-bottom: 24px; }
   .hero { height: 400px; } .alun { height: 160px; } .hero .wrap { grid-template-columns: minmax(0, 1fr) 270px; padding-right: 80px; } .duo { --k: 270px; }
@@ -324,7 +323,7 @@ span.grip { cursor: default; }
   .recent summary { flex-wrap: wrap; position: relative; padding-inline-end: 40px; } .recent summary::after { position: absolute; right: 18px; top: 20px; } .recent .last { flex-basis: 100%; }
   .wrap { padding: 0 16px; }
   .hero { height: 390px; } .alun { height: 112px; } .hero .wrap { grid-template-columns: minmax(0, 1fr) 176px; padding-right: 16px; } .duo { --k: 190px; } .orang { left: -12px; top: 70px; }
-  .b-kiri { left: -46px; width: 130px; } .b-kanan { right: -92px; } .b-atas { right: -52px; top: -22px; } .b-bawah { height: 58px; } .b-bawah.belakang { height: 74px; } .hero-text { padding-bottom: 60px; }
+  .b-kiri { left: -46px; width: 130px; } .b-kanan { right: -92px; } .b-atas { right: -52px; top: -22px; } .b-bawah { height: 58px; } .b-bawah.belakang { height: 74px; } .hero-text { padding-bottom: 82px; }
   .hero h1 { font-size: 34px; } #hero-count { font-size: 18px; } #hero-info { font-size: 15px; } #hero-info span { display: block; } h1 + .jawi { font-size: 34px; } #hero-hijri { font-size: 23px; }
   .event { padding: 12px; font-size: 14px; } .event b { font-size: 16px; }
   .money dl { grid-template-columns: 1fr 1fr; } .tools select { flex: 1 1 40%; max-width: none; } .tools .btn { flex: 1 0 100%; }
