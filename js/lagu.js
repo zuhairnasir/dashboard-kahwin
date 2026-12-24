@@ -53,7 +53,7 @@
   const gestures = ['pointerup', 'touchend', 'click', 'keydown'];
   let busy = false;
   const first = async ev => {
-    if (busy || on || (ev.target.closest && ev.target.closest('#btn-lagu'))) return;
+    if (busy || on || (ev.target.closest && ev.target.closest('#btn-lagu, #btn-lagu-kami'))) return;
     busy = true;
     if (await play()) disarm();
     busy = false;
@@ -63,6 +63,36 @@
     gestures.forEach(g => document.addEventListener(g, first, true));
     if (!document.hidden) { busy = true; play().then(ok => { busy = false; if (ok) disarm(); }); }
   }
+
+  // Lagu kami: pemain rasmi YouTube. Lagu latar berhenti dahulu dan sambung semula bila pemain ditutup.
+  const kami = document.getElementById('btn-lagu-kami'), box = document.getElementById('pemain'), video = document.getElementById('pemain-video');
+  let resume = false;
+  const openVideo = () => {
+    disarm();
+    resume = on || !audio;
+    if (on) { on = false; paint(); clearInterval(fade); audio.pause(); }
+    btn.hidden = true;
+    const f = document.createElement('iframe');
+    f.src = 'https://www.youtube-nocookie.com/embed/9aXkWJdL3mg?autoplay=1&playsinline=1&rel=0&loop=1&playlist=9aXkWJdL3mg';
+    f.title = 'Berpayung Tuhan, versi orkestra oleh SORA TUNE';
+    f.allow = 'autoplay; encrypted-media; picture-in-picture';
+    f.referrerPolicy = 'strict-origin-when-cross-origin';
+    video.replaceChildren(f);
+    box.hidden = false;
+    kami.setAttribute('aria-expanded', 'true');
+    window.laguMain = true;
+  };
+  const closeVideo = () => {
+    video.replaceChildren();
+    box.hidden = true;
+    kami.setAttribute('aria-expanded', 'false');
+    window.laguMain = false;
+    if (audio) btn.hidden = false;
+    if (resume) play();
+    kami.focus({ preventScroll: true });
+  };
+  kami.addEventListener('click', () => box.hidden ? openVideo() : closeVideo());
+  document.getElementById('pemain-tutup').addEventListener('click', closeVideo);
 
   // Berhenti bila tukar aplikasi, sambung bila kembali
   document.addEventListener('visibilitychange', () => {
