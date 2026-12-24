@@ -5,7 +5,8 @@
   const hero = document.querySelector('.hero');
   const canvas = document.getElementById('pelamin');
   if (!hero || !canvas || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true });
+  // preserveDrawingBuffer: gambar terakhir kekal walaupun animasi terhenti, supaya pengantin tidak hilang
+  const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, alpha: true, premultipliedAlpha: true, antialias: true });
   if (!gl) return;
 
   const VS = `
@@ -149,7 +150,10 @@
     draw(0);
     hero.classList.toggle('hidup', !kosong());
     new IntersectionObserver(e => { visible = e[0].isIntersecting; if (visible) wake(); }).observe(hero);
-    document.addEventListener('visibilitychange', wake);
+    // Lukis semula serta-merta bila laman kembali kelihatan (tukar aplikasi, butang kembali)
+    const segar = () => { if (!document.hidden && hero.clientWidth) { layout(); draw(performance.now() / 1000); hero.classList.toggle('hidup', !kosong()); wake(); } };
+    document.addEventListener('visibilitychange', segar);
+    addEventListener('pageshow', segar);
     new ResizeObserver(() => { if (hero.clientWidth) { layout(); draw(performance.now() / 1000); wake(); } }).observe(hero);
     canvas.addEventListener('webglcontextlost', () => hero.classList.remove('hidup'));
     window.__pelamin = { draw, layout };
