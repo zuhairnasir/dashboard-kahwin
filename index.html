@@ -8,12 +8,12 @@
   <meta name="description" content="Belanja, bayaran dan senarai tetamu perkahwinan Aisyah &amp; Zuhair.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/ikon-192.png?v=19">
-  <link rel="apple-touch-icon" href="assets/ikon-180.png?v=14.6">
+  <link rel="apple-touch-icon" href="assets/ikon-180.png?v=14.7">
   <meta name="apple-mobile-web-app-title" content="Kahwin A&amp;Z">
   <meta name="theme-color" content="#ffffff">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Figtree:wght@400;500;600;700&family=Yeseva+One&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=14.6">
+  <link rel="stylesheet" href="css/style.css?v=14.7">
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body data-view="expenses">
@@ -72,7 +72,7 @@
 
   <main class="wrap">
     <aside class="hs-note" id="hs-note" hidden aria-label="Makluman Home Screen">
-      <img src="assets/ikon-180.png?v=14.6" width="52" height="52" alt="">
+      <img src="assets/ikon-180.png?v=14.7" width="52" height="52" alt="">
       <p><b>Letak dashboard ini di Home Screen</b><span>Buka terus macam app, tak perlu cari link lagi.</span></p>
       <button type="button" class="btn btn-primary" id="hs-open">Tunjuk cara</button>
       <button type="button" class="hs-x" id="hs-close" aria-label="Tutup makluman">&times;</button>
@@ -390,34 +390,37 @@
             <input type="text" class="form-control" id="modal-gst-nama" placeholder="Contoh: Pak Su & Sekeluarga, Ahmad Faris..." required>
           </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label" for="modal-gst-pax">Anggaran Pax (Orang) *</label>
-              <input type="number" min="1" max="500" class="form-control" id="modal-gst-pax" value="1" required>
-            </div>
+          <div class="gst-tetap" id="gst-tetap"><p id="gst-tempat"></p><button type="button" class="link" id="gst-pindah">Pindah kumpulan</button></div>
 
+          <div id="gst-pilih" hidden>
             <div class="form-group">
               <span class="form-label">Majlis</span>
               <p class="gst-majlis" id="modal-gst-majlis"></p>
               <input type="hidden" id="modal-gst-side" value="Lelaki">
             </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-gst-seg">Jemputan siapa</label>
+              <div class="gst-siapa"><select class="form-control" id="modal-gst-seg"></select><button type="button" class="btn btn-outline" id="modal-gst-urus">+ Tambah / ubah</button></div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-gst-group">Kumpulan</label>
+              <select class="form-control" id="modal-gst-group" required></select>
+            </div>
+            <div class="form-group" id="gst-baru" hidden>
+              <label class="form-label" for="modal-gst-group-baru">Nama kumpulan baharu</label>
+              <input type="text" class="form-control" id="modal-gst-group-baru" maxlength="50" autocomplete="off">
+            </div>
+          </div>
+
+          <div class="form-group" id="gst-cabang">
+            <label class="form-label" for="modal-gst-cabang">Dari siapa</label>
+            <select class="form-control" id="modal-gst-cabang"></select>
+            <input type="text" class="form-control" id="modal-gst-cabang-baru" maxlength="40" autocomplete="off" aria-label="Label baharu" placeholder="Taip label baharu" hidden>
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="modal-gst-seg">Jemputan siapa</label>
-            <div class="gst-siapa"><select class="form-control" id="modal-gst-seg"></select><button type="button" class="btn btn-outline" id="modal-gst-urus">+ Tambah / ubah</button></div>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="modal-gst-group">Kumpulan / Organisasi / Hubungan</label>
-            <input type="text" class="form-control" id="modal-gst-group" list="gst-group-list" autocomplete="off" placeholder="Pilih yang ada atau taip nama baharu">
-            <datalist id="gst-group-list"></datalist>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="modal-gst-cabang">Dari siapa (jika ada)</label>
-            <input type="text" class="form-control" id="modal-gst-cabang" list="gst-cabang-list" maxlength="40" autocomplete="off" placeholder="Contoh: Keluarga Apong, Kawan Poli">
-            <datalist id="gst-cabang-list"></datalist>
+            <label class="form-label" for="modal-gst-pax">Anggaran pax (orang) *</label>
+            <div class="gst-pax"><button type="button" data-pax="-1" aria-label="Kurang seorang">−</button><input type="number" min="1" max="500" class="form-control" id="modal-gst-pax" value="1" inputmode="numeric" required><button type="button" data-pax="1" aria-label="Tambah seorang">+</button></div>
           </div>
 
           <div class="form-row">
@@ -609,14 +612,14 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Core Scripts -->
-  <script src="data/weddingData.js?v=14.6"></script>
-  <script src="data/tetamu.js?v=14.6"></script>
-  <script src="js/app.js?v=14.6"></script>
-  <script src="js/rsvp.js?v=14.6"></script>
-  <script src="js/tugas.js?v=14.6"></script>
-  <script src="js/pelamin.js?v=14.6"></script>
-  <script src="js/homescreen.js?v=14.6"></script>
-  <script src="js/lagu-youtube.js?v=14.6"></script>
-  <script src="js/lagu.js?v=14.6"></script>
+  <script src="data/weddingData.js?v=14.7"></script>
+  <script src="data/tetamu.js?v=14.7"></script>
+  <script src="js/app.js?v=14.7"></script>
+  <script src="js/rsvp.js?v=14.7"></script>
+  <script src="js/tugas.js?v=14.7"></script>
+  <script src="js/pelamin.js?v=14.7"></script>
+  <script src="js/homescreen.js?v=14.7"></script>
+  <script src="js/lagu-youtube.js?v=14.7"></script>
+  <script src="js/lagu.js?v=14.7"></script>
 </body>
 </html>

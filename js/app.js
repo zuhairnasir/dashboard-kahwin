@@ -2141,8 +2141,9 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     saveData();
     closeModal('segmen-modal');
     if (document.getElementById('guest-modal').classList.contains('active')) {
-      const sel = document.getElementById('modal-gst-seg'), was = sel.value;
+      const was = el('modal-gst-seg').value, grp = el('modal-gst-group').value;
       fillSegmen(keep.some(x => x.id === draf.baru) ? draf.baru : was);
+      fillGroup(el('modal-gst-seg').value === was ? grp : '');
     }
     renderGuestTable();
     showToast('Segmen jemputan disimpan.', 'success', true);
@@ -2278,11 +2279,10 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
             <span class="gk"><i class="track"><i style="width:${Math.round(gr.sent / n * 100)}%"></i></i>${gr.sent}/${n}<i class="on-phone"> kad</i></span>
             <span class="gh">${rsvp}</span>
           </button></div>
-          ${open ? `<div class="group-card-body">${labelNow?.id === guestFilters.side + gr.seg + '|' + gr.key ? papanLabel(gr) : `${n > 1 ? `<div class="cb-buka"><button type="button" class="btn btn-outline" data-gact="label">🔖 Asingkan ikut dari siapa</button><small>Contoh: Keluarga Apong, Kawan Poli</small></div>` : ''}${table(gr.list, false)}`}
+          ${open ? `<div class="group-card-body">${labelNow?.id === guestFilters.side + gr.seg + '|' + gr.key ? papanLabel(gr) : `<div class="cb-buka"><button type="button" class="btn btn-outline" data-gact="rename">✏️ Tukar nama ${name}</button>${n > 1 ? `<button type="button" class="btn btn-outline" data-gact="label">🔖 Asingkan ikut dari siapa</button>` : ''}</div>${table(gr.list, false)}`}
             <div class="g-acts">
               <button type="button" class="link" data-gact="add">➕ Tambah tetamu</button>
               ${gr.sent < n ? `<button type="button" class="link" data-gact="sent">💌 Tanda ${gr.sent ? 'baki ' + (n - gr.sent) : 'semua ' + n} kad dihantar</button>` : ''}
-              <button type="button" class="link" data-gact="rename">✏️ Tukar nama kumpulan</button>
               <span class="sg-pindah">Pindah kumpulan ke ${segList(guestFilters.side).filter(x => x.id !== gr.seg).map(x => `<button type="button" class="mini" data-gact="seg" data-to="${x.id}">${x.icon} ${escapeHtml(x.nama)}</button>`).join('')}</span>
             </div></div>` : ''}
         </section>`;
@@ -2304,7 +2304,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
       <ul>${[...gr.list].sort((a, b) => !!cabangOf(a) - !!cabangOf(b)).map(g => `<li><label><input type="checkbox" value="${g.id}"${P.has(g.id) ? ' checked' : ''}><span>${escapeHtml(g.nama)}${cabangOf(g) ? `<small>🔖 ${escapeHtml(cabangOf(g))}</small>` : ''}</span><i>${escapeHtml(g.pax)} pax</i></label></li>`).join('')}</ul>
       <div class="cb-bar"><p id="cb-kira" role="status"></p>
         <div class="cb-chip">${[...ada, ...cadang].map(n => `<button type="button" data-gact="cap" data-label="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}${ada.length ? '<button type="button" class="buang" data-gact="cap" data-label="">Buang label</button>' : ''}</div>
-        <div class="cb-baru"><input type="text" class="form-control" id="cb-baru" maxlength="40" placeholder="Label baharu, contoh: Kawan sekolah" aria-label="Label baharu"><button type="button" class="btn btn-primary" data-gact="cap">Letak label</button><button type="button" class="btn btn-outline" data-gact="label">Siap</button></div></div></div>`;
+        <div class="cb-baru"><input type="text" class="form-control" id="cb-baru" maxlength="40" placeholder="Taip label baharu" aria-label="Label baharu"><button type="button" class="btn btn-primary" data-gact="cap">Letak label</button><button type="button" class="btn btn-outline" data-gact="label">Siap</button></div></div></div>`;
   }
   function kiraLabel() {
     const el = document.getElementById('cb-kira');
@@ -2421,25 +2421,56 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     renderGuestTable();
   }
 
-  // Cadangan nama kumpulan yang sedia ada dalam borang
-  function fillGuestGroupList() {
-    const side = document.getElementById('modal-gst-side').value;
-    document.getElementById('gst-group-list').innerHTML = guestGroups(appData.guests.filter(g => g.side === side))
-      .sort((a, b) => a.name.localeCompare(b.name, 'ms')).map(gr => `<option value="${escapeHtml(gr.name)}"></option>`).join('');
-    document.getElementById('gst-cabang-list').innerHTML = [...new Set([...cabangList(appData.guests.filter(g => g.side === side)), ...(side === 'Lelaki' ? CADANG_LABEL : [])])].map(n => `<option value="${escapeHtml(n)}"></option>`).join('');
+  // --- Borang tetamu: tempat dikunci, hanya ditukar melalui "Pindah" ---
+  const BARU = '__baru';
+  const borangSide = () => el('modal-gst-side').value;
+  const segNama = id => segList(borangSide()).find(x => x.id === id);
+  function borangGroup() {
+    const v = el('modal-gst-group').value;
+    return v === BARU ? (el('modal-gst-group-baru').value.trim() || segNama(el('modal-gst-seg').value).nama) : v;
   }
-
   function fillSegmen(value) {
-    const side = document.getElementById('modal-gst-side').value, sel = document.getElementById('modal-gst-seg');
-    document.getElementById('modal-gst-majlis').textContent = SIDE_NAMA[side];
+    const side = borangSide(), sel = el('modal-gst-seg');
+    el('modal-gst-majlis').textContent = SIDE_NAMA[side];
     sel.innerHTML = segList(side).map(x => `<option value="${x.id}">${x.icon} ${escapeHtml(x.nama)}</option>`).join('');
-    sel.value = segList(side).some(x => x.id === value) ? value : segTeka(side, document.getElementById('modal-gst-group').value);
+    sel.value = segList(side).some(x => x.id === value) ? value : segUtama(side);
   }
-  // Pilih kumpulan yang sudah ada: segmen ikut kumpulan itu
-  function segIkutKumpulan() {
-    const side = document.getElementById('modal-gst-side').value, nama = document.getElementById('modal-gst-group').value.trim().toLowerCase();
-    const twin = nama && appData.guests.find(g => g.side === side && guestGroupName(g).toLowerCase() === nama);
-    if (twin) document.getElementById('modal-gst-seg').value = segOf(twin);
+  function fillGroup(value) {
+    const side = borangSide(), seg = el('modal-gst-seg').value, sel = el('modal-gst-group');
+    const names = guestGroups(appData.guests.filter(g => g.side === side && segOf(g) === seg)).map(gr => gr.name).sort((a, b) => a.localeCompare(b, 'ms'));
+    const same = names.find(n => n.toLowerCase() === (value || '').toLowerCase());
+    sel.innerHTML = (names.length > 1 ? '<option value="">Pilih kumpulan</option>' : '') + names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('') + `<option value="${BARU}">➕ Kumpulan baharu</option>`;
+    sel.value = same || (names.length > 1 ? '' : names[0] || BARU);
+    el('modal-gst-group-baru').value = '';
+    groupBerubah();
+  }
+  function groupBerubah() {
+    const baru = el('modal-gst-group').value === BARU;
+    el('gst-baru').hidden = !baru;
+    el('modal-gst-group-baru').placeholder = `Kosongkan untuk guna "${segNama(el('modal-gst-seg').value).nama}"`;
+    fillCabang(borangCabang());
+  }
+  // "Dari siapa" hanya keluar untuk kumpulan yang memakainya
+  function borangCabang() {
+    const v = el('modal-gst-cabang').value;
+    return v === BARU ? el('modal-gst-cabang-baru').value.trim() : v;
+  }
+  function fillCabang(value) {
+    const side = borangSide(), group = borangGroup().toLowerCase(), sel = el('modal-gst-cabang');
+    const ada = cabangList(appData.guests.filter(g => g.side === side && guestGroupName(g).toLowerCase() === group));
+    const list = [...new Set([...ada, ...(group === 'jemputan ayah' ? CADANG_LABEL : []), ...(value ? [value] : [])])];
+    sel.innerHTML = '<option value="">Belum dilabel</option>' + list.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('') + `<option value="${BARU}">➕ Label baharu</option>`;
+    sel.value = value || '';
+    el('modal-gst-cabang-baru').value = '';
+    el('modal-gst-cabang-baru').hidden = true;
+    el('gst-cabang').hidden = !list.length && !/^jemputan /.test(group);
+  }
+  function kunciTempat(kunci) {
+    el('gst-tetap').hidden = !kunci;
+    el('gst-pilih').hidden = kunci;
+    if (!kunci) return;
+    const x = segNama(el('modal-gst-seg').value);
+    el('gst-tempat').innerHTML = `<b>${escapeHtml(borangGroup())}</b><span>${SIDE_NAMA[borangSide()].replace(/ \(.*/, '')}, jemputan ${escapeHtml(x.nama)}</span>`;
   }
 
   // --- Helper to populate groupTitle select options based on phase ---
@@ -2898,14 +2929,14 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     document.getElementById('modal-gst-nama').value = '';
     document.getElementById('modal-gst-pax').value = '1';
     document.getElementById('modal-gst-side').value = guestFilters.side;
-    document.getElementById('modal-gst-group').value = group || '';
-    document.getElementById('modal-gst-cabang').value = '';
     document.getElementById('modal-gst-kad').value = 'Belum Hantar';
     document.getElementById('modal-gst-attendance').value = 'Belum Pasti';
     document.getElementById('modal-gst-notes').value = '';
 
     fillSegmen(seg || (guestFilters.seg !== 'all' ? guestFilters.seg : ''));
-    fillGuestGroupList();
+    fillCabang('');
+    fillGroup(group);
+    kunciTempat(!!group);
     openModal('guest-modal');
   }
 
@@ -2919,14 +2950,14 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     document.getElementById('modal-gst-nama').value = g.nama || '';
     document.getElementById('modal-gst-pax').value = g.pax || 1;
     document.getElementById('modal-gst-side').value = g.side || 'Lelaki';
-    document.getElementById('modal-gst-group').value = g.group || '';
-    document.getElementById('modal-gst-cabang').value = cabangOf(g);
     document.getElementById('modal-gst-kad').value = g.kad && g.kad.includes('Sudah') ? 'Sudah Hantar' : 'Belum Hantar';
     document.getElementById('modal-gst-attendance').value = g.attendance || 'Belum Pasti';
     document.getElementById('modal-gst-notes').value = g.notes || '';
 
     fillSegmen(segOf(g));
-    fillGuestGroupList();
+    fillGroup(guestGroupName(g));
+    fillCabang(cabangOf(g));
+    kunciTempat(true);
     openModal('guest-modal');
   }
 
@@ -2946,9 +2977,9 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
 
       const pax = parseInt(document.getElementById('modal-gst-pax').value) || 1;
       const side = document.getElementById('modal-gst-side').value;
-      const group = document.getElementById('modal-gst-group').value.trim() || 'Keluarga / Sahabat';
+      const group = borangGroup();
       const seg = document.getElementById('modal-gst-seg').value;
-      const cabang = document.getElementById('modal-gst-cabang').value.trim();
+      const cabang = borangCabang();
       const kad = document.getElementById('modal-gst-kad').value;
       const attendance = document.getElementById('modal-gst-attendance').value;
       const notes = document.getElementById('modal-gst-notes').value.trim();
@@ -3864,7 +3895,11 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
       const li = [...segRows.children].find(n => n.dataset.id === id);
       (li?.querySelector(`[data-a=${a}]:not(:disabled)`) || li?.querySelector('[data-a]:not(:disabled)') || document.getElementById('segmen-tambah')).focus();
     });
-    document.getElementById('modal-gst-group').addEventListener('change', segIkutKumpulan);
+    el('modal-gst-seg').addEventListener('change', () => fillGroup(''));
+    el('modal-gst-group').addEventListener('change', () => { groupBerubah(); if (!el('gst-baru').hidden) el('modal-gst-group-baru').focus(); });
+    el('modal-gst-cabang').addEventListener('change', e => { const n = el('modal-gst-cabang-baru'); n.hidden = e.target.value !== BARU; if (!n.hidden) n.focus(); });
+    el('gst-pindah').addEventListener('click', () => { kunciTempat(false); el('modal-gst-group').focus(); });
+    document.querySelectorAll('[data-pax]').forEach(b => b.addEventListener('click', () => { const p = el('modal-gst-pax'); p.value = Math.min(500, Math.max(1, (parseInt(p.value) || 1) + Number(b.dataset.pax))); }));
     document.getElementById('guest-seg').addEventListener('click', e => { const b = e.target.closest('[data-seg]'); if (b) pilihSegmen(b.dataset.seg); else if (e.target.closest('[data-urus]')) bukaUrusSegmen(guestFilters.side); });
     document.getElementById('guest-panel').addEventListener('change', e => {
       if (!labelNow || !e.target.matches('.cb input[type=checkbox]')) return;
