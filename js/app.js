@@ -91,6 +91,7 @@
   };
 
   const guestFilters = {
+    kat: 'all', // kategori kawan: 'all' atau id dalam KATS
     seg: 'all', // segmen jemputan: 'all' atau id dalam SEGMEN
     search: '',
     side: 'Perempuan',
@@ -2076,6 +2077,102 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
   const segTeka = (side, group) => segList(side).find(x => x.teka && x.teka.test(group || ''))?.id || segUtama(side);
   const segOf = g => segList(g.side).some(x => x.id === g.seg) ? g.seg : segTeka(g.side, g.group);
 
+  // --- Susunan kumpulan: kategori (kawan kerja / belajar) dan induk (UiTM, UUM...) ---
+  // Susunan asal di sini; perubahan pengguna dalam appData.susunan: { kunci: { side, nama, kat, induk } }
+  const KATS = [
+    { id: 'kerja', icon: '💼', nama: 'Kawan kerja' },
+    { id: 'belajar', icon: '🎓', nama: 'Kawan belajar' },
+    { id: 'keluarga', icon: '👨‍👩‍👧', nama: 'Keluarga' },
+    { id: 'lain', icon: '🤝', nama: 'Kawan lain' }
+  ];
+  const SUSUN_ASAL = { Lelaki: {}, Perempuan: {} };
+  [['Lelaki', 'kerja', 'UiTM', 'JAnA,TRU,UiTM Badminton,Konvo UiTM,UiTM Press,JPI,HEP,PTj,Pendaftar'],
+    ['Lelaki', 'kerja', 'JKPS', 'JKPS TaG,JKPS TM,JKPS Grantt'],
+    ['Lelaki', 'kerja', '', 'AIA,HLA,4 Fingers,SQS Group'],
+    ['Lelaki', 'belajar', 'SAMBEST', 'SAMBEST,Cikgu Sambest'],
+    ['Lelaki', 'belajar', 'SAMSMEL', 'SAMSMEL,Cikgu SAMSMEL'],
+    ['Lelaki', 'belajar', 'STAM', 'STAM,Ex-STAM'],
+    ['Lelaki', 'belajar', 'UUM', 'UUM,Lecturer UUM'],
+    ['Lelaki', 'belajar', '', 'Master UKM'],
+    ['Lelaki', 'lain', 'Putra Perdana', 'Putra Perdana,Gegey Gegok PP'],
+    ['Perempuan', 'kerja', '', 'SKSL,SRITI,DSG'],
+    ['Perempuan', 'belajar', '', 'SAMBEST,IPG,UNISZA,SKKB,SAMTTAR,PDPP,SRAKB']
+  ].forEach(([side, kat, induk, list]) => list.split(',').forEach(n => { SUSUN_ASAL[side][n.toLowerCase()] = { kat, induk }; }));
+  const susunKey = (side, nama) => side + '_' + [...nama.trim().toLowerCase()].map(c => /[a-z0-9]/.test(c) ? c : '-' + c.codePointAt(0).toString(36) + '-').join('');
+  function susunOf(side, nama, seg) {
+    const u = (appData.susunan || {})[susunKey(side, nama)];
+    if (u) return { kat: u.kat || '', induk: u.induk || '' };
+    const a = SUSUN_ASAL[side]?.[nama.trim().toLowerCase()];
+    return a && seg === segUtama(side) ? a : { kat: seg === segUtama(side) ? 'lain' : '', induk: '' };
+  }
+  function simpanSusun(side, nama, kat, induk) {
+    appData.susunan = { ...(appData.susunan || {}), [susunKey(side, nama)]: { side, nama, kat, induk } };
+  }
+  const katOf = g => susunOf(g.side, guestGroupName(g), segOf(g)).kat;
+  const indukOf = g => susunOf(g.side, guestGroupName(g), segOf(g)).induk;
+  const senaraiInduk = side => [...new Set(guestGroups(appData.guests.filter(g => g.side === side)).map(gr => susunOf(side, gr.name, gr.seg).induk).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ms'));
+  const openInduk = new Set();
+
+  function renderKategori(list) {
+    const box = document.getElementById('guest-kat'), ada = KATS.map(k => ({ ...k, l: list.filter(g => katOf(g) === k.id) })).filter(k => k.l.length);
+    if (!ada.some(k => k.id === guestFilters.kat)) guestFilters.kat = 'all';
+    box.hidden = ada.length < 2;
+    const b = (id, t, l) => `<button type="button" data-kat="${id}" aria-pressed="${guestFilters.kat === id}">${t}${l ? ` <span>${l.reduce((n, g) => n + (Number(g.pax) || 0), 0)} pax</span>` : ''}</button>`;
+    box.innerHTML = b('all', 'Semua') + ada.map(k => b(k.id, `${k.icon} ${k.nama}`, k.l)).join('');
+  }
+
+  // --- Semak susunan semua kumpulan / ubah satu kumpulan ---
+  let susunDraf = null;
+  function bukaSusun(side, satu) {
+    const groups = guestGroups(appData.guests.filter(g => g.side === side)).filter(gr => satu ? gr.key === satu.key && gr.seg === satu.seg : guestFilters.seg === 'all' ? true : gr.seg === guestFilters.seg);
+    const pos = id => { const i = KATS.findIndex(k => k.id === id); return i < 0 ? 9 : i; };
+    susunDraf = { side, satu: !!satu, baru: [], rows: groups.map(gr => ({ key: gr.key, seg: gr.seg, segBaru: gr.seg, name: gr.name, nama: gr.name, n: gr.list.length, pax: gr.pax, ...susunOf(side, gr.name, gr.seg) })) };
+    const segPos = id => segList(side).findIndex(x => x.id === id);
+    susunDraf.rows.sort((a, b) => segPos(a.seg) - segPos(b.seg) || pos(a.kat) - pos(b.kat) || !a.induk - !b.induk || a.induk.localeCompare(b.induk, 'ms') || b.pax - a.pax);
+    document.getElementById('susun-title').textContent = satu ? 'Ubah kumpulan' : 'Susun kumpulan';
+    document.getElementById('susun-side').textContent = SIDE_NAMA[side];
+    lukisSusun();
+    openModal('susun-modal');
+  }
+  function lukisSusun() {
+    const { side, rows, satu, baru } = susunDraf, induk = [...new Set([...senaraiInduk(side), ...baru, ...rows.map(x => x.induk).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'ms'));
+    const opt = (v, t, now) => `<option value="${escapeHtml(v)}"${v === now ? ' selected' : ''}>${escapeHtml(t)}</option>`;
+    const kat = x => `<select class="form-control" data-f="kat" aria-label="Kategori ${escapeHtml(x.name)}">${KATS.map(k => opt(k.id, `${k.icon} ${k.nama}`, x.kat)).join('')}${opt('', 'Tiada kategori', x.kat)}</select>`;
+    const ind = x => `<select class="form-control" data-f="induk" aria-label="Di bawah ${escapeHtml(x.name)}">${opt('', satu ? 'Tiada, berdiri sendiri' : 'Berdiri sendiri', x.induk)}${induk.map(n => opt(n, (satu ? '' : 'Bawah ') + n, x.induk)).join('')}${opt('__baru', '➕ Tempat baharu', '')}</select>`;
+    document.getElementById('susun-rows').innerHTML = satu ? rows.map((x, i) => `<div data-i="${i}">
+        <div class="form-group"><label class="form-label" for="sus-nama">Nama kumpulan</label><input type="text" class="form-control" id="sus-nama" data-f="nama" maxlength="50" value="${escapeHtml(x.nama)}" required><small>Bertukar untuk semua ${x.n} jemputan.</small></div>
+        <div class="form-group"><span class="form-label">Jemputan siapa</span><select class="form-control" data-f="segBaru" aria-label="Jemputan siapa">${segList(side).map(q => opt(q.id, `${q.icon} ${q.nama}`, x.segBaru)).join('')}</select></div>
+        <div class="form-group"><span class="form-label">Kategori</span>${kat(x)}</div>
+        <div class="form-group"><span class="form-label">Letak di bawah</span>${ind(x)}<small>Contoh: JAnA di bawah UiTM.</small></div></div>`).join('')
+      : `<ul class="sus">${rows.map((x, i) => `<li data-i="${i}"><p><b>${escapeHtml(x.name)}</b><small>${x.n} jemputan, ${x.pax} pax</small></p>${kat(x)}${ind(x)}</li>`).join('')}</ul>`;
+  }
+  function simpanSusunan(e) {
+    e.preventDefault();
+    const { side, rows, satu } = susunDraf, asal = JSON.stringify(appData);
+    const x = rows[0], nama = satu ? x.nama.trim() : '';
+    if (satu && !nama) return;
+    const twin = satu && nama.toLowerCase() !== x.key && appData.guests.find(g => g.side === side && guestGroupName(g).toLowerCase() === nama.toLowerCase());
+    if (twin && !confirm(`Kumpulan "${guestGroupName(twin)}" sudah ada. Gabungkan "${x.name}" ke dalamnya?`)) return;
+    pushHistoryState(satu ? `Ubah kumpulan '${x.name}'` : 'Susun kumpulan tetamu');
+    rows.forEach(q => { const now = susunOf(side, q.name, q.seg); if (now.kat !== q.kat || now.induk !== q.induk) simpanSusun(side, q.name, q.kat, q.induk); });
+    if (satu) {
+      const final = twin ? guestGroupName(twin) : nama, segKe = twin ? segOf(twin) : x.segBaru;
+      const ahli = appData.guests.filter(g => g.side === side && guestGroupName(g).toLowerCase() === x.key && segOf(g) === x.seg);
+      const buka = openGuestGroups.delete(side + x.key);
+      ahli.forEach(g => { g.group = final; g.seg = segKe; });
+      if (!twin) simpanSusun(side, final, x.kat, x.induk);
+      if (buka) openGuestGroups.add(side + final.toLowerCase());
+      if (guestFilters.seg !== 'all') guestFilters.seg = segKe;
+      if (guestFilters.kat !== 'all') guestFilters.kat = susunOf(side, final, segKe).kat || 'all';
+      if (x.induk) openInduk.add([side, segKe, x.kat, x.induk].join('|'));
+    }
+    closeModal('susun-modal');
+    if (JSON.stringify(appData) === asal) return renderGuestTable();
+    saveData();
+    renderGuestTable();
+    showToast(satu ? 'Kumpulan dikemaskini.' : 'Susunan kumpulan disimpan.', 'success', true);
+  }
+
   function renderSegmen(inTab) {
     const box = document.getElementById('guest-seg'), jum = inTab.reduce((n, g) => n + (Number(g.pax) || 0), 0) || 1;
     const rows = segList(guestFilters.side).map((x, i) => {
@@ -2171,7 +2268,9 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
   function renderGuestTable() {
     const semua = appData.guests.filter(g => g.side === guestFilters.side);
     renderSegmen(semua);
-    const inTab = guestFilters.seg === 'all' ? semua : semua.filter(g => segOf(g) === guestFilters.seg);
+    const segTab = guestFilters.seg === 'all' ? semua : semua.filter(g => segOf(g) === guestFilters.seg);
+    renderKategori(segTab);
+    const inTab = guestFilters.kat === 'all' ? segTab : segTab.filter(g => katOf(g) === guestFilters.kat);
     const pax = list => list.reduce((n, g) => n + (Number(g.pax) || 0), 0);
     const by = a => pax(inTab.filter(g => a.includes(g.attendance || 'Belum Pasti')));
     const stats = { totalGuests: inTab.length, totalPax: pax(inTab), confirmedPax: by(['Akan Hadir', 'Hadir']), declinedPax: by(['Tidak Hadir']), pendingPax: by(['Belum Pasti']) };
@@ -2211,7 +2310,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
         const matchName = (g.nama || '').toLowerCase().includes(q);
         const matchGroup = (g.group || '').toLowerCase().includes(q);
         const matchNotes = (g.notes || '').toLowerCase().includes(q);
-        if (!matchName && !matchGroup && !matchNotes && !cabangOf(g).toLowerCase().includes(q)) return false;
+        if (!matchName && !matchGroup && !matchNotes && !cabangOf(g).toLowerCase().includes(q) && !indukOf(g).toLowerCase().includes(q)) return false;
       }
 
       return true;
@@ -2231,7 +2330,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     const openBtn = document.getElementById('guest-open-btn');
     const isOpen = gr => searching || openGuestGroups.has(guestFilters.side + gr.key);
     openBtn.hidden = !grouped || searching || !groups.length;
-    openBtn.textContent = groups.some(isOpen) ? 'Tutup semua' : 'Buka semua';
+    openBtn.textContent = groups.some(gr => isOpen(gr) || openInduk.has([guestFilters.side, gr.seg, susunOf(guestFilters.side, gr.name, gr.seg).kat, susunOf(guestFilters.side, gr.name, gr.seg).induk].join('|'))) ? 'Tutup semua' : 'Buka semua';
     document.getElementById('guest-sort').hidden = !grouped;
 
     if (!filtered.length) {
@@ -2260,7 +2359,29 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
       nama: (a, b) => a.name.localeCompare(b.name, 'ms', { numeric: true }),
       kad: (a, b) => (b.list.length - b.sent) - (a.list.length - a.sent) || b.pax - a.pax
     };
-    groups.sort(sorters[guestFilters.sort] || sorters.pax);
+    const susunCmp = sorters[guestFilters.sort] || sorters.pax;
+    groups.sort(susunCmp);
+    // Kategori > induk > kumpulan
+    const jumlah = l => { const n = l.reduce((a, gr) => ({ n: a.n + gr.list.length, pax: a.pax + gr.pax, sent: a.sent + gr.sent, yes: a.yes + gr.yes, no: a.no + gr.no }), { n: 0, pax: 0, sent: 0, yes: 0, no: 0 }); return n; };
+    const pokok = (mine, segId, lukis) => {
+      const side = guestFilters.side;
+      mine.forEach(gr => Object.assign(gr, susunOf(side, gr.name, gr.seg)));
+      const kats = [...KATS, { id: '', icon: '📁', nama: 'Tiada kategori' }].map(k => ({ ...k, l: mine.filter(gr => gr.kat === k.id) })).filter(k => k.l.length);
+      return kats.map(k => {
+        const t = jumlah(k.l), items = new Map();
+        k.l.forEach(gr => { const id = gr.induk ? 'i|' + gr.induk : 'g|' + gr.key; if (!items.has(id)) items.set(id, { induk: gr.induk, l: [] }); items.get(id).l.push(gr); });
+        const susun = [...items.values()].map(x => { const j = jumlah(x.l); return { ...x, j, name: x.induk || x.l[0].name, pax: j.pax, sent: j.sent, list: { length: j.n } }; }).sort(susunCmp);
+        const kepala = kats.length > 1 || k.id ? `<div class="kt-head"><b>${k.icon} ${k.nama}</b><span>${t.n} jemputan, ${t.pax} pax</span></div>` : '';
+        return kepala + susun.map(x => {
+          if (!x.induk) return lukis(x.l[0]);
+          const id = [side, segId, k.id, x.induk].join('|'), open = searching || openInduk.has(id), nm = escapeHtml(x.induk);
+          return `<div class="ind ${open ? 'buka' : ''}"><button type="button" class="ind-head g-row" data-induk="${escapeHtml(id)}" aria-expanded="${open}"><span class="chev" aria-hidden="true"></span><span class="g-name">${nm}<small>${x.l.length > 1 ? x.l.map(gr => escapeHtml(gr.name)).join(', ') : escapeHtml(x.l[0].name)}</small></span>
+            <span class="gq num">${x.j.n}<i class="on-phone"> jemputan</i></span><span class="gp num">${x.j.pax}<i class="on-phone"> pax</i></span>
+            <span class="gk"><i class="track"><i style="width:${Math.round(x.j.sent / x.j.n * 100)}%"></i></i>${x.j.sent}/${x.j.n}<i class="on-phone"> kad</i></span>
+            <span class="gh">${[x.j.yes && `✅ ${x.j.yes} hadir`, x.j.no && `❌ ${x.j.no} tidak`].filter(Boolean).join('  ') || '❓ Belum pasti'}</span></button>${open ? `<div class="ind-body">${x.l.map(lukis).join('')}</div>` : ''}</div>`;
+        }).join('');
+      }).join('');
+    };
     panel.className = 'sg-senarai';
     panel.innerHTML = (guestFilters.seg === 'all' ? '' : '<button type="button" class="link sg-semua" data-segall>Papar semua segmen</button>') + segList(guestFilters.side).map((seg, si) => {
       const mine = groups.filter(gr => gr.seg === seg.id);
@@ -2268,7 +2389,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
       const jp = mine.reduce((n, gr) => n + gr.pax, 0), jn = mine.reduce((n, gr) => n + gr.list.length, 0);
       return `<section class="sg-bahagian s${si % 6}" aria-label="${escapeHtml(seg.nama)}"><div class="sg-tajuk"><em aria-hidden="true">${seg.icon}</em><div><h2>${escapeHtml(seg.nama)}</h2><span>${escapeHtml(seg.ket || '')}</span></div><p><b>${jp}</b> pax<small>${jn} jemputan</small></p><button type="button" class="mini" data-segadd="${seg.id}" aria-label="Tambah tetamu ${escapeHtml(seg.nama)}">+ Tetamu</button></div>
         <div class="panel gst"><div class="g-row g-labels" aria-hidden="true"><span></span><span class="g-name">Kumpulan</span><span class="gq num">Jemputan</span><span class="gp num">Pax</span><span class="gk">Kad dihantar</span><span class="gh">Kehadiran</span></div>`
-      + mine.map(gr => {
+      + pokok(mine, seg.id, gr => {
         const open = isOpen(gr), n = gr.list.length, name = escapeHtml(gr.name), key = escapeHtml(gr.key);
         const rsvp = [gr.yes && `✅ ${gr.yes} hadir`, gr.no && `❌ ${gr.no} tidak`].filter(Boolean).join('  ') || '❓ Belum pasti';
         return `<section class="group-card ${open ? '' : 'collapsed'}" data-guest-group="${key}" data-guest-seg="${gr.seg}">
@@ -2279,14 +2400,13 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
             <span class="gk"><i class="track"><i style="width:${Math.round(gr.sent / n * 100)}%"></i></i>${gr.sent}/${n}<i class="on-phone"> kad</i></span>
             <span class="gh">${rsvp}</span>
           </button></div>
-          ${open ? `<div class="group-card-body">${labelNow?.id === guestFilters.side + gr.seg + '|' + gr.key ? papanLabel(gr) : `<div class="cb-buka"><button type="button" class="btn btn-outline" data-gact="rename">✏️ Tukar nama ${name}</button>${n > 1 ? `<button type="button" class="btn btn-outline" data-gact="label">🔖 Asingkan ikut dari siapa</button>` : ''}</div>${table(gr.list, false)}`}
+          ${open ? `<div class="group-card-body">${labelNow?.id === guestFilters.side + gr.seg + '|' + gr.key ? papanLabel(gr) : `<div class="cb-buka"><button type="button" class="btn btn-outline" data-gact="rename">✏️ Ubah kumpulan ini</button>${n > 1 ? `<button type="button" class="btn btn-outline" data-gact="label">🔖 Asingkan ikut dari siapa</button>` : ''}</div>${table(gr.list, false)}`}
             <div class="g-acts">
               <button type="button" class="link" data-gact="add">➕ Tambah tetamu</button>
               ${gr.sent < n ? `<button type="button" class="link" data-gact="sent">💌 Tanda ${gr.sent ? 'baki ' + (n - gr.sent) : 'semua ' + n} kad dihantar</button>` : ''}
-              <span class="sg-pindah">Pindah kumpulan ke ${segList(guestFilters.side).filter(x => x.id !== gr.seg).map(x => `<button type="button" class="mini" data-gact="seg" data-to="${x.id}">${x.icon} ${escapeHtml(x.nama)}</button>`).join('')}</span>
             </div></div>` : ''}
         </section>`;
-      }).join('') + '</div></section>';
+      }) + '</div></section>';
     }).join('');
     kiraLabel();
   }
@@ -2294,7 +2414,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
   // --- Label "Dari siapa" (g.cabang): pecahan di dalam satu kumpulan ---
   const cabangOf = g => (g.cabang || '').trim();
   const cabangList = list => [...new Set(list.map(cabangOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ms'));
-  const CADANG_LABEL = ['Keluarga Apong', 'Kawan Poli', 'Kawan Maxis', 'Lain-lain'];
+  const CADANG_LABEL = ['Keluarga Abang Ghani', 'Keluarga Abang Apong', 'Kawan Poli', 'Kawan Maxis', 'Lain-lain'];
   let labelNow = null; // { id, pilih:Set } semasa menanda ramai tetamu
 
   function papanLabel(gr) {
@@ -2337,7 +2457,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     return `
         <tr data-id="${g.id}">
           <td class="g-no">${idx + 1}</td>
-          <td class="t-name"><b>${escapeHtml(g.nama)}</b>${showGroup ? `<small>${escapeHtml(guestGroupName(g))}${cabangOf(g) ? ', 🔖 ' + escapeHtml(cabangOf(g)) : ''}</small>` : ''}${g.notes ? `<small class="note">📝 ${escapeHtml(g.notes)}</small>` : ''}</td>
+          <td class="t-name"><b>${escapeHtml(g.nama)}</b>${showGroup ? `<small>${indukOf(g) && indukOf(g).toLowerCase() !== guestGroupName(g).toLowerCase() ? escapeHtml(indukOf(g)) + ', ' : ''}${escapeHtml(guestGroupName(g))}${cabangOf(g) ? ', 🔖 ' + escapeHtml(cabangOf(g)) : ''}</small>` : ''}${g.notes ? `<small class="note">📝 ${escapeHtml(g.notes)}</small>` : ''}</td>
           <td class="g-pax">${escapeHtml(g.pax)}<span> pax</span></td>
           <td class="g-kad"><button type="button" class="kad ${sent ? 'sent' : ''}" aria-pressed="${sent}" onclick="window.dashboardApp.quickToggleKad('${g.id}')">${sent ? '💌 Sudah hantar' : '⏳ Belum hantar'}</button></td>
           <td class="g-att"><select aria-label="Kehadiran ${escapeHtml(g.nama)}" class="rsvp-select ${cls}" onchange="window.dashboardApp.updateGuestAttendance('${g.id}', this.value)">
@@ -2382,16 +2502,6 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
       renderGuestTable();
       showToast(label ? `${pilih.length} nama dilabel ${label}.` : `Label ${pilih.length} nama dibuang.`, 'success', true);
     }
-    else if (btn.dataset.gact === 'seg') {
-      const ke = segList(side).find(x => x.id === btn.dataset.to);
-      if (!ke) return;
-      pushHistoryState(`Pindah kumpulan '${name}' ke segmen ${ke.nama}`);
-      members.forEach(g => { g.seg = ke.id; });
-      if (guestFilters.seg !== 'all') guestFilters.seg = ke.id;
-      saveData();
-      renderGuestTable();
-      showToast(`${name} dipindahkan ke ${ke.nama}.`, 'success', true);
-    }
     else if (btn.dataset.gact === 'sent') {
       const left = members.filter(g => !guestSent(g));
       pushHistoryState(`Tanda kad dihantar untuk kumpulan '${name}'`);
@@ -2399,25 +2509,16 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
       saveData();
       renderGuestTable();
       showToast(`${left.length} kad ${name} ditanda sudah dihantar 💌`, 'success', true);
-    } else if (btn.dataset.gact === 'rename') {
-      const next = (prompt(`Nama baharu untuk kumpulan "${name}". Jika nama itu sudah ada, dua kumpulan akan digabungkan.`, name) || '').trim();
-      if (!next || next === name) return;
-      const twin = appData.guests.find(g => g.side === side && !members.includes(g) && guestGroupName(g).toLowerCase() === next.toLowerCase());
-      const final = twin ? guestGroupName(twin) : next;
-      pushHistoryState(`Tukar nama kumpulan '${name}' ke '${final}'`);
-      members.forEach(g => { g.seg = seg; g.group = final; });
-      openGuestGroups.delete(id);
-      openGuestGroups.add(side + final.toLowerCase());
-      saveData();
-      renderGuestTable();
-      showToast(twin ? `${name} digabungkan dengan ${final}.` : `Kumpulan ${name} ditukar ke ${final}.`, 'success', true);
-    }
+    } else if (btn.dataset.gact === 'rename') bukaSusun(side, { key, seg });
   }
 
   function toggleAllGuestGroups() {
-    const keys = guestGroups(appData.guests.filter(g => g.side === guestFilters.side && (guestFilters.seg === 'all' || segOf(g) === guestFilters.seg))).map(gr => guestFilters.side + gr.key);
-    const any = keys.some(k => openGuestGroups.has(k));
-    keys.forEach(k => any ? openGuestGroups.delete(k) : openGuestGroups.add(k));
+    const side = guestFilters.side, nampak = guestGroups(appData.guests.filter(g => g.side === side && (guestFilters.seg === 'all' || segOf(g) === guestFilters.seg) && (guestFilters.kat === 'all' || katOf(g) === guestFilters.kat)));
+    const keys = nampak.map(gr => side + gr.key), induk = nampak.map(gr => ({ gr, x: susunOf(side, gr.name, gr.seg) })).filter(o => o.x.induk).map(o => [side, o.gr.seg, o.x.kat, o.x.induk].join('|'));
+    const tutup = keys.some(k => openGuestGroups.has(k)) || induk.some(k => openInduk.has(k));
+    induk.forEach(k => tutup ? openInduk.delete(k) : openInduk.add(k));
+    // Induk dibuka dahulu supaya senarai tidak terlalu panjang; tanpa induk, buka kumpulan terus
+    keys.forEach(k => tutup ? openGuestGroups.delete(k) : !induk.length && openGuestGroups.add(k));
     renderGuestTable();
   }
 
@@ -3024,6 +3125,9 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
       guestFilters.side = side;
       if (guestFilters.seg !== 'all') guestFilters.seg = seg;
       openGuestGroups.add(side + group.toLowerCase());
+      const sus = susunOf(side, group, seg);
+      if (sus.induk) openInduk.add([side, seg, sus.kat, sus.induk].join('|'));
+      if (guestFilters.kat !== 'all') guestFilters.kat = sus.kat || 'all';
       saveData();
       closeModal('guest-modal');
       renderGuestTable();
@@ -3417,7 +3521,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
 
   function mergeData(b, l, r, prefer = 'local') {
     b = b || {};
-    const special = ['expenses', 'guests', 'tugas', 'activity', 'groupOrder', 'segmen'];
+    const special = ['expenses', 'guests', 'tugas', 'activity', 'groupOrder', 'segmen', 'susunan'];
     const rest = o => Object.fromEntries(Object.entries(o).filter(([k]) => !special.includes(k)));
     const out = mergeFields(rest(b), rest(l), rest(r), prefer);
     out.expenses = mergeList(b.expenses, l.expenses, r.expenses, prefer);
@@ -3432,6 +3536,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
         return { ...t, orang: [...new Set([...ro, ...lo])].filter(n => bo.includes(n) ? lo.includes(n) && ro.includes(n) : true) };
       });
     }
+    if (l.susunan || r.susunan) out.susunan = mergeFields(b.susunan, l.susunan || {}, r.susunan || {}, prefer);
     if (l.segmen || r.segmen) out.segmen = mergeFields(b.segmen, l.segmen || {}, r.segmen || {}, prefer);
     if (l.groupOrder || r.groupOrder) out.groupOrder = mergeFields(b.groupOrder, l.groupOrder || {}, r.groupOrder || {}, prefer);
     const log = new Map([...(l.activity || []), ...(r.activity || [])].map(a => [a.id, a]));
@@ -3762,10 +3867,11 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     const guests = [['Perempuan', 'Nikah + Sanding', 'belah perempuan'], ['Lelaki', 'Bertandang', 'belah lelaki']].map(([side, title, who]) => {
       const list = appData.guests.filter(g => g.side === side);
       const pax = list.reduce((n, g) => n + (Number(g.pax) || 0), 0);
+      const kunciS = gr => { const x = susunOf(side, gr.name, gr.seg), k = KATS.findIndex(q => q.id === x.kat); return (k < 0 ? 9 : k) + (x.induk || gr.name); };
       const urut = gr => segList(side).findIndex(x => x.id === gr.seg);
       return `<section><h2>Tetamu: ${title}</h2><p class="sub">Jemputan ${who}, ${list.length} jemputan, ${pax} pax</p>
         <table class="gst"><thead><tr><th class="n">Bil</th><th>Nama</th><th class="n">Pax</th><th>Kad</th><th>Kehadiran</th></tr></thead>
-        ${guestGroups(list).sort((a, b) => urut(a) - urut(b) || b.pax - a.pax || a.name.localeCompare(b.name, 'ms')).map(gr => `<tbody><tr class="g"><td></td><td>${e(segList(side)[urut(gr)].nama)}: ${e(gr.name)}, ${gr.list.length} jemputan</td><td class="n">${gr.pax}</td><td>${gr.sent}/${gr.list.length} dihantar</td><td>${gr.yes ? gr.yes + ' hadir' : ''}</td></tr>${[...gr.list].sort((a, b) => (cabangOf(a) || '~').localeCompare(cabangOf(b) || '~', 'ms')).map((g, k) => `<tr><td class="n">${k + 1}</td><td>${e(g.nama)}${cabangOf(g) ? `<small>${e(cabangOf(g))}</small>` : ''}${g.notes ? `<small>${e(g.notes)}</small>` : ''}</td><td class="n">${e(g.pax)}</td><td>${guestSent(g) ? 'Sudah hantar' : 'Belum hantar'}</td><td>${{ 'Akan Hadir': 'Sah hadir', 'Tidak Hadir': 'Tidak hadir', 'Hadir': 'Hadir' }[g.attendance] || 'Belum pasti'}</td></tr>`).join('')}</tbody>`).join('')}
+        ${guestGroups(list).sort((a, b) => urut(a) - urut(b) || kunciS(a).localeCompare(kunciS(b), 'ms') || b.pax - a.pax || a.name.localeCompare(b.name, 'ms')).map(gr => `<tbody><tr class="g"><td></td><td>${e(segList(side)[urut(gr)].nama)}: ${(x => x.induk && x.induk !== gr.name ? e(x.induk) + ', ' : '')(susunOf(side, gr.name, gr.seg))}${e(gr.name)}, ${gr.list.length} jemputan</td><td class="n">${gr.pax}</td><td>${gr.sent}/${gr.list.length} dihantar</td><td>${gr.yes ? gr.yes + ' hadir' : ''}</td></tr>${[...gr.list].sort((a, b) => !cabangOf(a) - !cabangOf(b) || cabangOf(a).localeCompare(cabangOf(b), 'ms')).map((g, k) => `<tr><td class="n">${k + 1}</td><td>${e(g.nama)}${cabangOf(g) ? `<small>${e(cabangOf(g))}</small>` : ''}${g.notes ? `<small>${e(g.notes)}</small>` : ''}</td><td class="n">${e(g.pax)}</td><td>${guestSent(g) ? 'Sudah hantar' : 'Belum hantar'}</td><td>${{ 'Akan Hadir': 'Sah hadir', 'Tidak Hadir': 'Tidak hadir', 'Hadir': 'Hadir' }[g.attendance] || 'Belum pasti'}</td></tr>`).join('')}</tbody>`).join('')}
         </table></section>`;
     }).join('');
 
@@ -3880,6 +3986,28 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     document.getElementById('guest-panel').addEventListener('click', handleGuestGroupClick);
     document.getElementById('guest-open-btn').addEventListener('click', toggleAllGuestGroups);
     document.getElementById('modal-gst-urus').addEventListener('click', () => bukaUrusSegmen(document.getElementById('modal-gst-side').value, true));
+    el('guest-kat').addEventListener('click', e => { const b = e.target.closest('[data-kat]'); if (!b) return; guestFilters.kat = b.dataset.kat; renderGuestTable(); document.querySelector(`#guest-kat [data-kat="${b.dataset.kat}"]`)?.focus({ preventScroll: true }); });
+    el('guest-susun-btn').addEventListener('click', () => bukaSusun(guestFilters.side));
+    el('susun-form').addEventListener('submit', simpanSusunan);
+    el('susun-rows').addEventListener('input', e => {
+      const f = e.target.dataset.f, i = e.target.closest('[data-i]')?.dataset.i;
+      if (!f) return;
+      const x = susunDraf.rows[i];
+      if (e.target.value !== '__baru') { x[f] = e.target.value; return; }
+      const baru = (prompt('Nama tempat baharu, contoh: UiTM') || '').trim();
+      if (baru) { x.induk = [...senaraiInduk(susunDraf.side), ...susunDraf.baru].find(n => n.toLowerCase() === baru.toLowerCase()) || baru; susunDraf.baru.push(x.induk); }
+      lukisSusun();
+      document.querySelector(`#susun-rows [data-i="${i}"] [data-f=induk]`)?.focus();
+    });
+    el('guest-panel').addEventListener('click', e => {
+      const b = e.target.closest('[data-induk]');
+      if (!b) return;
+      const id = b.dataset.induk, top = b.getBoundingClientRect().top;
+      openInduk.has(id) ? openInduk.delete(id) : openInduk.add(id);
+      renderGuestTable();
+      const now = [...document.querySelectorAll('[data-induk]')].find(n => n.dataset.induk === id);
+      if (now) { scrollBy({ top: now.getBoundingClientRect().top - top, behavior: 'instant' }); now.focus({ preventScroll: true }); }
+    });
     document.getElementById('segmen-form').addEventListener('submit', simpanSegmen);
     document.getElementById('segmen-tambah').addEventListener('click', () => { tambahDraf(); document.querySelector('#segmen-rows li:last-child input').focus(); });
     const segRows = document.getElementById('segmen-rows');

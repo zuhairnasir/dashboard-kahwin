@@ -8,12 +8,12 @@
   <meta name="description" content="Belanja, bayaran dan senarai tetamu perkahwinan Aisyah &amp; Zuhair.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/ikon-192.png?v=19">
-  <link rel="apple-touch-icon" href="assets/ikon-180.png?v=14.7">
+  <link rel="apple-touch-icon" href="assets/ikon-180.png?v=14.8">
   <meta name="apple-mobile-web-app-title" content="Kahwin A&amp;Z">
   <meta name="theme-color" content="#ffffff">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Figtree:wght@400;500;600;700&family=Yeseva+One&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=14.7">
+  <link rel="stylesheet" href="css/style.css?v=14.8">
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body data-view="expenses">
@@ -72,7 +72,7 @@
 
   <main class="wrap">
     <aside class="hs-note" id="hs-note" hidden aria-label="Makluman Home Screen">
-      <img src="assets/ikon-180.png?v=14.7" width="52" height="52" alt="">
+      <img src="assets/ikon-180.png?v=14.8" width="52" height="52" alt="">
       <p><b>Letak dashboard ini di Home Screen</b><span>Buka terus macam app, tak perlu cari link lagi.</span></p>
       <button type="button" class="btn btn-primary" id="hs-open">Tunjuk cara</button>
       <button type="button" class="hs-x" id="hs-close" aria-label="Tutup makluman">&times;</button>
@@ -92,6 +92,7 @@
         <button type="button" data-side="Lelaki"><b>🏛️ Bertandang</b><span>Jemputan belah lelaki</span><small></small></button>
       </div>
       <div class="sg" id="guest-seg" role="group" aria-label="Tapis ikut siapa yang menjemput"></div>
+      <div class="kt" id="guest-kat" role="group" aria-label="Tapis kawan kerja atau belajar" hidden></div>
       <dl class="guest-sum">
         <div><dt>💌 Jemputan</dt><dd id="gst-kpi-total">0</dd></div>
         <div><dt>👥 Anggaran pax</dt><dd id="gst-kpi-pax">0</dd></div>
@@ -120,6 +121,7 @@
       </div>
       <div class="list-head gst-head"><span id="guest-filtered-count" aria-live="polite"></span>
         <label class="gst-sort" ><span class="vh">Susun kumpulan</span><select id="guest-sort"><option value="pax">Pax paling ramai dulu</option><option value="nama">Nama kumpulan A-Z</option><option value="kad">Kad belum dihantar dulu</option></select></label>
+        <button type="button" class="link" id="guest-susun-btn">📂 Susun kumpulan</button>
         <button type="button" class="link" id="guest-open-btn">Buka semua</button>
         <button type="button" class="link" id="guest-view-btn">Lihat satu senarai</button></div>
       <div class="panel" id="guest-panel"></div>
@@ -478,6 +480,26 @@
     </div>
   </div>
 
+  <!-- Modal: susunan kumpulan tetamu -->
+  <div class="modal-overlay" id="susun-modal">
+    <div class="modal-content" style="max-width: 720px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="susun-title">Susun kumpulan</h3>
+        <button class="modal-close" type="button" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="susun-form">
+        <div class="modal-body">
+          <p class="sr-ket"><b id="susun-side"></b></p>
+          <div id="susun-rows"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline modal-cancel">Batal</button>
+          <button type="submit" class="btn btn-gold">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal: Muat Naik Resit / Dokumen Baharu -->
   <div class="modal-overlay" id="upload-receipt-modal">
     <div class="modal-content" style="max-width: 580px;">
@@ -612,14 +634,14 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Core Scripts -->
-  <script src="data/weddingData.js?v=14.7"></script>
-  <script src="data/tetamu.js?v=14.7"></script>
-  <script src="js/app.js?v=14.7"></script>
-  <script src="js/rsvp.js?v=14.7"></script>
-  <script src="js/tugas.js?v=14.7"></script>
-  <script src="js/pelamin.js?v=14.7"></script>
-  <script src="js/homescreen.js?v=14.7"></script>
-  <script src="js/lagu-youtube.js?v=14.7"></script>
-  <script src="js/lagu.js?v=14.7"></script>
+  <script src="data/weddingData.js?v=14.8"></script>
+  <script src="data/tetamu.js?v=14.8"></script>
+  <script src="js/app.js?v=14.8"></script>
+  <script src="js/rsvp.js?v=14.8"></script>
+  <script src="js/tugas.js?v=14.8"></script>
+  <script src="js/pelamin.js?v=14.8"></script>
+  <script src="js/homescreen.js?v=14.8"></script>
+  <script src="js/lagu-youtube.js?v=14.8"></script>
+  <script src="js/lagu.js?v=14.8"></script>
 </body>
 </html>
