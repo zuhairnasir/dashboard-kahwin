@@ -91,6 +91,7 @@
   };
 
   const guestFilters = {
+    seg: 'all', // segmen jemputan: 'all' atau id dalam SEGMEN
     search: '',
     side: 'Perempuan',
     kad: 'all',
@@ -2051,9 +2052,60 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     showToast(`Status kehadiran ${g.nama} dikemaskini: ${newStatus}`, 'success', true);
   }
 
+  // --- Segmen jemputan: siapa yang menjemput, ikut keutamaan. g.seg disimpan bila dipilih sendiri; selain itu diteka daripada nama kumpulan ---
+  const SEGMEN = {
+    Lelaki: [
+      { id: 'zuhair', icon: '🤵', nama: 'Zuhair', ket: 'Kawan dan rakan kerja' },
+      { id: 'ayahibu', icon: '🏠', nama: 'Ayah & Ibu', ket: 'Keluarga dan jemputan ayah ibu', teka: /\b(ayah|ibu|keluarga zuhair)\b/i },
+      { id: 'surau', icon: '🕌', nama: 'Surau/La-Cottage', ket: 'Jiran dan ahli surau', teka: /surau|cottage/i },
+      { id: 'aisyah', icon: '💐', nama: 'Keluarga Aisyah', ket: 'Rombongan pengantin perempuan', teka: /pengantin perempuan|keluarga aisyah/i }
+    ],
+    Perempuan: [
+      { id: 'aisyah', icon: '👰', nama: 'Aisyah', ket: 'Kawan, sekolah dan rakan kerja' },
+      { id: 'family', icon: '🏡', nama: 'Family', ket: 'Keluarga dan saudara-mara', teka: /famil|keluarga|saudara|sepupu|\b(ibu|ayah|mak|abah|umi|ummi|jiran|surau)\b/i }
+    ]
+  };
+  const segList = side => SEGMEN[side] || SEGMEN.Lelaki;
+  const segTeka = (side, group) => (segList(side).find(x => x.teka && x.teka.test(group || '')) || segList(side)[0]).id;
+  const segOf = g => segList(g.side).some(x => x.id === g.seg) ? g.seg : segTeka(g.side, g.group);
+
+  function renderSegmen(inTab) {
+    const box = document.getElementById('guest-seg'), jum = inTab.reduce((n, g) => n + (Number(g.pax) || 0), 0) || 1;
+    const rows = segList(guestFilters.side).map((x, i) => {
+      const list = inTab.filter(g => segOf(g) === x.id);
+      return { ...x, i, n: list.length, pax: list.reduce((n, g) => n + (Number(g.pax) || 0), 0), kad: list.filter(guestSent).length };
+    });
+    if (!rows.some(x => x.id === guestFilters.seg)) guestFilters.seg = 'all';
+    box.innerHTML = `<div class="sg-bar" aria-hidden="true">${rows.filter(x => x.pax).map(x => `<i class="s${x.i}${guestFilters.seg !== 'all' && guestFilters.seg !== x.id ? ' pudar' : ''}" style="flex-grow:${x.pax}"></i>`).join('')}</div>
+      <div class="sg-kad" data-n="${rows.length}">${rows.map(x => `<button type="button" class="s${x.i}" data-seg="${x.id}" aria-pressed="${guestFilters.seg === x.id}">
+        <span class="sg-nama"><em aria-hidden="true">${x.icon}</em><b>${escapeHtml(x.nama)}</b></span>
+        <span class="sg-pax"><strong>${x.pax}</strong> pax <i>${Math.round(x.pax / jum * 100)}%</i></span>
+        <span class="sg-info">${x.n ? `${x.n} jemputan, ${x.kad}/${x.n} kad dihantar` : 'Belum ada, tekan untuk tambah'}</span></button>`).join('')}</div>`;
+  }
+
+  function pilihSegmen(id) {
+    const list = appData.guests.filter(g => g.side === guestFilters.side && segOf(g) === id);
+    guestFilters.seg = guestFilters.seg === id ? 'all' : id;
+    // Segmen dengan satu kumpulan sahaja terus dibuka
+    const groups = guestGroups(list);
+    if (guestFilters.seg === id && groups.length === 1) openGuestGroups.add(guestFilters.side + groups[0].key);
+    renderGuestTable();
+    document.querySelector(`#guest-seg [data-seg="${id}"]`)?.focus({ preventScroll: true });
+    if (guestFilters.seg !== id) return;
+    if (!list.length) return openAddGuestModal('', id);
+    // Di telefon senarai berada di bawah skrin: bawa terus ke situ
+    const head = document.querySelector('#guest-panel .sg-bahagian');
+    if (head && head.getBoundingClientRect().top > innerHeight * .75) {
+      const y = scrollY + head.getBoundingClientRect().top - (document.querySelector('.topbar, header')?.offsetHeight || 90) - 60;
+      scrollTo({ top: y, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+  }
+
   // --- Guests Table Rendering ---
   function renderGuestTable() {
-    const inTab = appData.guests.filter(g => guestFilters.side === 'all' || g.side === guestFilters.side);
+    const semua = appData.guests.filter(g => g.side === guestFilters.side);
+    renderSegmen(semua);
+    const inTab = guestFilters.seg === 'all' ? semua : semua.filter(g => segOf(g) === guestFilters.seg);
     const pax = list => list.reduce((n, g) => n + (Number(g.pax) || 0), 0);
     const by = a => pax(inTab.filter(g => a.includes(g.attendance || 'Belum Pasti')));
     const stats = { totalGuests: inTab.length, totalPax: pax(inTab), confirmedPax: by(['Akan Hadir', 'Hadir']), declinedPax: by(['Tidak Hadir']), pendingPax: by(['Belum Pasti']) };
@@ -2078,11 +2130,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     if (elGstPending) elGstPending.textContent = stats.pendingPax;
 
     // Filter guests
-    let filtered = appData.guests.filter(g => {
-      if (guestFilters.side !== 'all' && g.side !== guestFilters.side) {
-        return false;
-      }
-
+    let filtered = inTab.filter(g => {
       if (guestFilters.kad !== 'all') {
         if (guestFilters.kad === 'Sudah Hantar' && !g.kad.includes('Sudah')) return false;
         if (guestFilters.kad === 'Belum Hantar' && !g.kad.includes('Belum')) return false;
@@ -2121,7 +2169,11 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     document.getElementById('guest-sort').hidden = !grouped;
 
     if (!filtered.length) {
-      panel.innerHTML = '<p class="empty">Tiada tetamu dijumpai. Cuba tukar carian atau tapisan.</p>';
+      const segNow = segList(guestFilters.side).find(x => x.id === guestFilters.seg);
+      panel.className = 'panel';
+      panel.innerHTML = segNow && !inTab.length
+        ? `<div class="empty sg-kosong"><p>Belum ada jemputan <b>${escapeHtml(segNow.nama)}</b>. Tambah nama baharu, atau buka satu kumpulan dan pindahkan ke sini.</p><button type="button" class="btn btn-primary" data-segadd="${segNow.id}">Tambah jemputan ${escapeHtml(segNow.nama)}</button></div>`
+        : `<div class="empty sg-kosong"><p>Tiada tetamu dijumpai${segNow ? ` dalam segmen ${escapeHtml(segNow.nama)}` : ''}. Cuba tukar carian atau tapisan.</p>${segNow ? '<button type="button" class="link" data-segall>Cari dalam semua segmen</button>' : ''}</div>`;
       return;
     }
 
@@ -2129,7 +2181,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
       <thead><tr><th class="g-no">Bil</th><th class="t-name">Nama</th><th class="g-pax">Pax</th><th class="g-kad">Kad jemputan</th><th class="g-att">Kehadiran</th><th class="t-act"><span class="vh">Tindakan</span></th></tr></thead>
       <tbody>${list.map((g, i) => guestRow(g, i, showGroup)).join('')}</tbody></table>`;
 
-    if (!grouped) { panel.className = 'panel flat'; panel.innerHTML = table(filtered, true); return; }
+    if (!grouped) { panel.className = 'panel flat'; panel.innerHTML = table(segList(guestFilters.side).flatMap(x => filtered.filter(g => segOf(g) === x.id)), true); return; }
 
     const sorters = {
       pax: (a, b) => b.pax - a.pax || a.name.localeCompare(b.name, 'ms'),
@@ -2137,12 +2189,17 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
       kad: (a, b) => (b.list.length - b.sent) - (a.list.length - a.sent) || b.pax - a.pax
     };
     groups.sort(sorters[guestFilters.sort] || sorters.pax);
-    panel.className = 'panel gst';
-    panel.innerHTML = `<div class="g-row g-labels" aria-hidden="true"><span></span><span class="g-name">Kumpulan</span><span class="gq num">Jemputan</span><span class="gp num">Pax</span><span class="gk">Kad dihantar</span><span class="gh">Kehadiran</span></div>`
-      + groups.map(gr => {
+    panel.className = 'sg-senarai';
+    panel.innerHTML = (guestFilters.seg === 'all' ? '' : '<button type="button" class="link sg-semua" data-segall>Papar semua segmen</button>') + segList(guestFilters.side).map((seg, si) => {
+      const mine = groups.filter(gr => gr.seg === seg.id);
+      if (!mine.length) return '';
+      const jp = mine.reduce((n, gr) => n + gr.pax, 0), jn = mine.reduce((n, gr) => n + gr.list.length, 0);
+      return `<section class="sg-bahagian s${si}" aria-label="${escapeHtml(seg.nama)}"><div class="sg-tajuk"><em aria-hidden="true">${seg.icon}</em><div><h2>${escapeHtml(seg.nama)}</h2><span>${escapeHtml(seg.ket)}</span></div><p><b>${jp}</b> pax<small>${jn} jemputan</small></p><button type="button" class="mini" data-segadd="${seg.id}" aria-label="Tambah tetamu ${escapeHtml(seg.nama)}">+ Tetamu</button></div>
+        <div class="panel gst"><div class="g-row g-labels" aria-hidden="true"><span></span><span class="g-name">Kumpulan</span><span class="gq num">Jemputan</span><span class="gp num">Pax</span><span class="gk">Kad dihantar</span><span class="gh">Kehadiran</span></div>`
+      + mine.map(gr => {
         const open = isOpen(gr), n = gr.list.length, name = escapeHtml(gr.name), key = escapeHtml(gr.key);
         const rsvp = [gr.yes && `✅ ${gr.yes} hadir`, gr.no && `❌ ${gr.no} tidak`].filter(Boolean).join('  ') || '❓ Belum pasti';
-        return `<section class="group-card ${open ? '' : 'collapsed'}" data-guest-group="${key}">
+        return `<section class="group-card ${open ? '' : 'collapsed'}" data-guest-group="${key}" data-guest-seg="${gr.seg}">
           <div class="g-bar"><button type="button" class="group-head g-row" data-gact="toggle" aria-expanded="${open}">
             <span class="chev" aria-hidden="true"></span><span class="g-name">${name}</span>
             <span class="gq num">${n}<i class="on-phone"> jemputan</i></span>
@@ -2155,9 +2212,11 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
               <button type="button" class="link" data-gact="add">➕ Tambah tetamu</button>
               ${gr.sent < n ? `<button type="button" class="link" data-gact="sent">💌 Tanda ${gr.sent ? 'baki ' + (n - gr.sent) : 'semua ' + n} kad dihantar</button>` : ''}
               <button type="button" class="link" data-gact="rename">✏️ Tukar nama kumpulan</button>
+              <span class="sg-pindah">Pindah kumpulan ke ${segList(guestFilters.side).filter(x => x.id !== gr.seg).map(x => `<button type="button" class="mini" data-gact="seg" data-to="${x.id}">${x.icon} ${escapeHtml(x.nama)}</button>`).join('')}</span>
             </div></div>` : ''}
         </section>`;
-      }).join('');
+      }).join('') + '</div></section>';
+    }).join('');
   }
 
   const guestGroupName = g => (g.group || '').trim() || 'Keluarga / Sahabat';
@@ -2165,9 +2224,9 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
   function guestGroups(list) {
     const map = new Map();
     list.forEach(g => {
-      const name = guestGroupName(g), key = name.toLowerCase();
-      if (!map.has(key)) map.set(key, { key, name, list: [], pax: 0, sent: 0, yes: 0, no: 0 });
-      const gr = map.get(key), n = Number(g.pax) || 0;
+      const name = guestGroupName(g), key = name.toLowerCase(), seg = segOf(g), mk = seg + '|' + key;
+      if (!map.has(mk)) map.set(mk, { key, seg, name, list: [], pax: 0, sent: 0, yes: 0, no: 0 });
+      const gr = map.get(mk), n = Number(g.pax) || 0;
       gr.list.push(g);
       gr.pax += n;
       if (guestSent(g)) gr.sent += 1;
@@ -2199,8 +2258,8 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
   function handleGuestGroupClick(ev) {
     const btn = ev.target.closest('[data-gact]');
     if (!btn) return;
-    const key = btn.closest('[data-guest-group]').dataset.guestGroup, side = guestFilters.side, id = side + key;
-    const members = appData.guests.filter(g => g.side === side && guestGroupName(g).toLowerCase() === key);
+    const card = btn.closest('[data-guest-group]'), key = card.dataset.guestGroup, seg = card.dataset.guestSeg, side = guestFilters.side, id = side + key;
+    const members = appData.guests.filter(g => g.side === side && guestGroupName(g).toLowerCase() === key && segOf(g) === seg);
     if (!members.length) return;
     const name = guestGroupName(members[0]);
     if (btn.dataset.gact === 'toggle') {
@@ -2208,9 +2267,19 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
       shut ? openGuestGroups.delete(id) : openGuestGroups.add(id);
       renderGuestTable();
       // Baris yang ditekan kekal di tempatnya
-      const head = [...document.querySelectorAll('#guest-panel [data-guest-group]')].find(s => s.dataset.guestGroup === key)?.querySelector('.group-head');
+      const head = [...document.querySelectorAll('#guest-panel [data-guest-group]')].find(s => s.dataset.guestGroup === key && s.dataset.guestSeg === seg)?.querySelector('.group-head');
       if (head) { window.scrollBy({ top: head.getBoundingClientRect().top - top, behavior: 'instant' }); head.focus({ preventScroll: true }); }
-    } else if (btn.dataset.gact === 'add') openAddGuestModal(name);
+    } else if (btn.dataset.gact === 'add') openAddGuestModal(name, seg);
+    else if (btn.dataset.gact === 'seg') {
+      const ke = segList(side).find(x => x.id === btn.dataset.to);
+      if (!ke) return;
+      pushHistoryState(`Pindah kumpulan '${name}' ke segmen ${ke.nama}`);
+      members.forEach(g => { g.seg = ke.id; });
+      if (guestFilters.seg !== 'all') guestFilters.seg = ke.id;
+      saveData();
+      renderGuestTable();
+      showToast(`${name} dipindahkan ke ${ke.nama}.`, 'success', true);
+    }
     else if (btn.dataset.gact === 'sent') {
       const left = members.filter(g => !guestSent(g));
       pushHistoryState(`Tanda kad dihantar untuk kumpulan '${name}'`);
@@ -2224,7 +2293,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
       const twin = appData.guests.find(g => g.side === side && !members.includes(g) && guestGroupName(g).toLowerCase() === next.toLowerCase());
       const final = twin ? guestGroupName(twin) : next;
       pushHistoryState(`Tukar nama kumpulan '${name}' ke '${final}'`);
-      members.forEach(g => { g.group = final; });
+      members.forEach(g => { g.seg = seg; g.group = final; });
       openGuestGroups.delete(id);
       openGuestGroups.add(side + final.toLowerCase());
       saveData();
@@ -2234,7 +2303,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
   }
 
   function toggleAllGuestGroups() {
-    const keys = guestGroups(appData.guests.filter(g => g.side === guestFilters.side)).map(gr => guestFilters.side + gr.key);
+    const keys = guestGroups(appData.guests.filter(g => g.side === guestFilters.side && (guestFilters.seg === 'all' || segOf(g) === guestFilters.seg))).map(gr => guestFilters.side + gr.key);
     const any = keys.some(k => openGuestGroups.has(k));
     keys.forEach(k => any ? openGuestGroups.delete(k) : openGuestGroups.add(k));
     renderGuestTable();
@@ -2245,6 +2314,18 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     const side = document.getElementById('modal-gst-side').value;
     document.getElementById('gst-group-list').innerHTML = guestGroups(appData.guests.filter(g => g.side === side))
       .sort((a, b) => a.name.localeCompare(b.name, 'ms')).map(gr => `<option value="${escapeHtml(gr.name)}"></option>`).join('');
+  }
+
+  function fillSegmen(value) {
+    const side = document.getElementById('modal-gst-side').value, sel = document.getElementById('modal-gst-seg');
+    sel.innerHTML = segList(side).map(x => `<option value="${x.id}">${x.icon} ${escapeHtml(x.nama)}</option>`).join('');
+    sel.value = segList(side).some(x => x.id === value) ? value : segTeka(side, document.getElementById('modal-gst-group').value);
+  }
+  // Pilih kumpulan yang sudah ada: segmen ikut kumpulan itu
+  function segIkutKumpulan() {
+    const side = document.getElementById('modal-gst-side').value, nama = document.getElementById('modal-gst-group').value.trim().toLowerCase();
+    const twin = nama && appData.guests.find(g => g.side === side && guestGroupName(g).toLowerCase() === nama);
+    if (twin) document.getElementById('modal-gst-seg').value = segOf(twin);
   }
 
   // --- Helper to populate groupTitle select options based on phase ---
@@ -2696,7 +2777,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
   }
 
   // --- CRUD Modals for Guests ---
-  function openAddGuestModal(group) {
+  function openAddGuestModal(group, seg) {
     editingGuestId = null;
     document.getElementById('guest-modal-title').textContent = 'Tambah Jemputan Tetamu Baharu';
 
@@ -2708,6 +2789,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     document.getElementById('modal-gst-attendance').value = 'Belum Pasti';
     document.getElementById('modal-gst-notes').value = '';
 
+    fillSegmen(seg || (guestFilters.seg !== 'all' ? guestFilters.seg : ''));
     fillGuestGroupList();
     openModal('guest-modal');
   }
@@ -2727,6 +2809,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     document.getElementById('modal-gst-attendance').value = g.attendance || 'Belum Pasti';
     document.getElementById('modal-gst-notes').value = g.notes || '';
 
+    fillSegmen(segOf(g));
     fillGuestGroupList();
     openModal('guest-modal');
   }
@@ -2748,6 +2831,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
       const pax = parseInt(document.getElementById('modal-gst-pax').value) || 1;
       const side = document.getElementById('modal-gst-side').value;
       const group = document.getElementById('modal-gst-group').value.trim() || 'Keluarga / Sahabat';
+      const seg = document.getElementById('modal-gst-seg').value;
       const kad = document.getElementById('modal-gst-kad').value;
       const attendance = document.getElementById('modal-gst-attendance').value;
       const notes = document.getElementById('modal-gst-notes').value.trim();
@@ -2762,6 +2846,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
             nama,
             pax,
             side,
+            seg,
             group,
             kad,
             attendance,
@@ -2777,6 +2862,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
           pax,
           paxRaw: String(pax),
           side,
+          seg,
           group,
           kad,
           attendance,
@@ -2786,6 +2872,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
       }
 
       guestFilters.side = side;
+      if (guestFilters.seg !== 'all') guestFilters.seg = seg;
       openGuestGroups.add(side + group.toLowerCase());
       saveData();
       closeModal('guest-modal');
@@ -3438,7 +3525,7 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
       const b = e.target.closest('[data-go]');
       if (!b) return;
       const guests = document.body.dataset.view === 'guests';
-      if (guests) { guestFilters.side = b.dataset.go; renderGuestTable(); }
+      if (guests) { guestFilters.side = b.dataset.go; guestFilters.seg = 'all'; renderGuestTable(); }
       else switchTab(b.dataset.go);
       paint();
       // Terus ke permulaan senarai majlis yang dipilih
@@ -3524,9 +3611,10 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     const guests = [['Perempuan', 'Nikah + Sanding', 'belah perempuan'], ['Lelaki', 'Bertandang', 'belah lelaki']].map(([side, title, who]) => {
       const list = appData.guests.filter(g => g.side === side);
       const pax = list.reduce((n, g) => n + (Number(g.pax) || 0), 0);
+      const urut = gr => segList(side).findIndex(x => x.id === gr.seg);
       return `<section><h2>Tetamu: ${title}</h2><p class="sub">Jemputan ${who}, ${list.length} jemputan, ${pax} pax</p>
         <table class="gst"><thead><tr><th class="n">Bil</th><th>Nama</th><th class="n">Pax</th><th>Kad</th><th>Kehadiran</th></tr></thead>
-        ${guestGroups(list).sort((a, b) => b.pax - a.pax || a.name.localeCompare(b.name, 'ms')).map(gr => `<tbody><tr class="g"><td></td><td>${e(gr.name)}, ${gr.list.length} jemputan</td><td class="n">${gr.pax}</td><td>${gr.sent}/${gr.list.length} dihantar</td><td>${gr.yes ? gr.yes + ' hadir' : ''}</td></tr>${gr.list.map((g, k) => `<tr><td class="n">${k + 1}</td><td>${e(g.nama)}${g.notes ? `<small>${e(g.notes)}</small>` : ''}</td><td class="n">${e(g.pax)}</td><td>${guestSent(g) ? 'Sudah hantar' : 'Belum hantar'}</td><td>${{ 'Akan Hadir': 'Sah hadir', 'Tidak Hadir': 'Tidak hadir', 'Hadir': 'Hadir' }[g.attendance] || 'Belum pasti'}</td></tr>`).join('')}</tbody>`).join('')}
+        ${guestGroups(list).sort((a, b) => urut(a) - urut(b) || b.pax - a.pax || a.name.localeCompare(b.name, 'ms')).map(gr => `<tbody><tr class="g"><td></td><td>${e(segList(side)[urut(gr)].nama)}: ${e(gr.name)}, ${gr.list.length} jemputan</td><td class="n">${gr.pax}</td><td>${gr.sent}/${gr.list.length} dihantar</td><td>${gr.yes ? gr.yes + ' hadir' : ''}</td></tr>${gr.list.map((g, k) => `<tr><td class="n">${k + 1}</td><td>${e(g.nama)}${g.notes ? `<small>${e(g.notes)}</small>` : ''}</td><td class="n">${e(g.pax)}</td><td>${guestSent(g) ? 'Sudah hantar' : 'Belum hantar'}</td><td>${{ 'Akan Hadir': 'Sah hadir', 'Tidak Hadir': 'Tidak hadir', 'Hadir': 'Hadir' }[g.attendance] || 'Belum pasti'}</td></tr>`).join('')}</tbody>`).join('')}
         </table></section>`;
     }).join('');
 
@@ -3634,12 +3722,20 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
 
     document.querySelectorAll('#guest-tabs button').forEach(b => b.addEventListener('click', () => {
       guestFilters.side = b.dataset.side;
+      guestFilters.seg = 'all';
       renderGuestTable();
     }));
 
     document.getElementById('guest-panel').addEventListener('click', handleGuestGroupClick);
     document.getElementById('guest-open-btn').addEventListener('click', toggleAllGuestGroups);
-    document.getElementById('modal-gst-side').addEventListener('change', fillGuestGroupList);
+    document.getElementById('modal-gst-side').addEventListener('change', () => { fillGuestGroupList(); fillSegmen(); });
+    document.getElementById('modal-gst-group').addEventListener('change', segIkutKumpulan);
+    document.getElementById('guest-seg').addEventListener('click', e => { const b = e.target.closest('[data-seg]'); if (b) pilihSegmen(b.dataset.seg); });
+    document.getElementById('guest-panel').addEventListener('click', e => {
+      const add = e.target.closest('[data-segadd]');
+      if (add) openAddGuestModal('', add.dataset.segadd);
+      else if (e.target.closest('[data-segall]')) { guestFilters.seg = 'all'; renderGuestTable(); }
+    });
     document.getElementById('guest-sort').addEventListener('change', e => { guestFilters.sort = e.target.value; renderGuestTable(); });
     document.getElementById('guest-view-btn').addEventListener('click', () => { guestFilters.view = guestFilters.view === 'group' ? 'list' : 'group'; renderGuestTable(); });
 
