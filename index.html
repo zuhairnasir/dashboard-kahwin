@@ -8,12 +8,12 @@
   <meta name="description" content="Belanja, bayaran dan senarai tetamu perkahwinan Aisyah &amp; Zuhair.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/ikon-192.png?v=19">
-  <link rel="apple-touch-icon" href="assets/ikon-180.png?v=14.5">
+  <link rel="apple-touch-icon" href="assets/ikon-180.png?v=14.6">
   <meta name="apple-mobile-web-app-title" content="Kahwin A&amp;Z">
   <meta name="theme-color" content="#ffffff">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Figtree:wght@400;500;600;700&family=Yeseva+One&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=14.5">
+  <link rel="stylesheet" href="css/style.css?v=14.6">
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body data-view="expenses">
@@ -72,7 +72,7 @@
 
   <main class="wrap">
     <aside class="hs-note" id="hs-note" hidden aria-label="Makluman Home Screen">
-      <img src="assets/ikon-180.png?v=14.5" width="52" height="52" alt="">
+      <img src="assets/ikon-180.png?v=14.6" width="52" height="52" alt="">
       <p><b>Letak dashboard ini di Home Screen</b><span>Buka terus macam app, tak perlu cari link lagi.</span></p>
       <button type="button" class="btn btn-primary" id="hs-open">Tunjuk cara</button>
       <button type="button" class="hs-x" id="hs-close" aria-label="Tutup makluman">&times;</button>
@@ -397,23 +397,27 @@
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="modal-gst-side">Majlis Pihak *</label>
-              <select class="form-control" id="modal-gst-side" required>
-                <option value="Lelaki">Bertandang (belah lelaki)</option>
-                <option value="Perempuan">Nikah + Sanding (belah perempuan)</option>
-              </select>
+              <span class="form-label">Majlis</span>
+              <p class="gst-majlis" id="modal-gst-majlis"></p>
+              <input type="hidden" id="modal-gst-side" value="Lelaki">
             </div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="modal-gst-seg">Jemputan siapa</label>
-            <select class="form-control" id="modal-gst-seg"></select>
+            <div class="gst-siapa"><select class="form-control" id="modal-gst-seg"></select><button type="button" class="btn btn-outline" id="modal-gst-urus">+ Tambah / ubah</button></div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="modal-gst-group">Kumpulan / Organisasi / Hubungan</label>
             <input type="text" class="form-control" id="modal-gst-group" list="gst-group-list" autocomplete="off" placeholder="Pilih yang ada atau taip nama baharu">
             <datalist id="gst-group-list"></datalist>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="modal-gst-cabang">Dari siapa (jika ada)</label>
+            <input type="text" class="form-control" id="modal-gst-cabang" list="gst-cabang-list" maxlength="40" autocomplete="off" placeholder="Contoh: Keluarga Apong, Kawan Poli">
+            <datalist id="gst-cabang-list"></datalist>
           </div>
 
           <div class="form-row">
@@ -445,6 +449,27 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-outline modal-cancel">Batal</button>
           <button type="submit" class="btn btn-gold">Simpan Tetamu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Segmen jemputan. Mesti selepas guest-modal supaya terbuka di atasnya -->
+  <div class="modal-overlay" id="segmen-modal">
+    <div class="modal-content" style="max-width: 560px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Jemputan siapa</h3>
+        <button class="modal-close" type="button" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="segmen-form">
+        <div class="modal-body">
+          <p class="sr-ket"><b id="segmen-side"></b><br>Yang paling atas paling diutamakan.</p>
+          <ol class="sr" id="segmen-rows"></ol>
+          <button type="button" class="link" id="segmen-tambah">+ Tambah lagi</button>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline modal-cancel">Batal</button>
+          <button type="submit" class="btn btn-gold">Simpan</button>
         </div>
       </form>
     </div>
@@ -584,14 +609,14 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Core Scripts -->
-  <script src="data/weddingData.js?v=14.5"></script>
-  <script src="data/tetamu.js?v=14.5"></script>
-  <script src="js/app.js?v=14.5"></script>
-  <script src="js/rsvp.js?v=14.5"></script>
-  <script src="js/tugas.js?v=14.5"></script>
-  <script src="js/pelamin.js?v=14.5"></script>
-  <script src="js/homescreen.js?v=14.5"></script>
-  <script src="js/lagu-youtube.js?v=14.5"></script>
-  <script src="js/lagu.js?v=14.5"></script>
+  <script src="data/weddingData.js?v=14.6"></script>
+  <script src="data/tetamu.js?v=14.6"></script>
+  <script src="js/app.js?v=14.6"></script>
+  <script src="js/rsvp.js?v=14.6"></script>
+  <script src="js/tugas.js?v=14.6"></script>
+  <script src="js/pelamin.js?v=14.6"></script>
+  <script src="js/homescreen.js?v=14.6"></script>
+  <script src="js/lagu-youtube.js?v=14.6"></script>
+  <script src="js/lagu.js?v=14.6"></script>
 </body>
 </html>
