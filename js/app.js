@@ -1760,7 +1760,9 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     };
     const detik = () => {
       if (!d) return;
-      const atas = innerWidth > 860 ? 175 : 110, v = d.y < atas ? -10 : d.y > innerHeight - 90 ? 10 : 0;
+      // Skrin hanya bergerak bila penunjuk sengaja ditarik ke tepi, dan perlahan
+      const lebar = innerWidth > 860, naik = (lebar ? 135 : 95) - d.y, turun = d.y - (innerHeight - (lebar ? 60 : 105)), jauh = d.y - d.mula;
+      const v = naik > 0 && jauh < -40 ? -Math.min(8, 2 + naik / 8) : turun > 0 && jauh > 40 ? Math.min(8, 2 + turun / 8) : 0;
       if (v) { scrollBy({ top: v, behavior: 'instant' }); letak(); }
       // Berhenti sekejap di atas UiTM yang tertutup: ia terbuka
       if (d.atas && performance.now() - d.sejak > 450) {
@@ -1775,12 +1777,23 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
       if (!d) return;
       const { el: n, asal, sebelah, ke, gerak, jenis } = d;
       cancelAnimationFrame(raf);
+      // Sauh: benda yang dilepaskan (atau tempat ia masuk) kekal di titik skrin yang sama
+      const sauh = jadi && ke ? ke : n, { kunci, id } = sauh.dataset, seg = (sauh === n ? n.parentElement : sauh.parentElement).dataset.seg, tinggi = kotak(sauh).top;
+      const cari = () => id ? panel.querySelector(`tr[data-id="${CSS.escape(id)}"]`) : [...panel.querySelectorAll('[data-kunci]')].find(x => x.dataset.kunci === kunci && x.parentElement.dataset.seg === seg);
+      const kekal = () => {
+        document.body.style.minHeight = '';
+        const x = cari();
+        if (x && nampak(x)) scrollBy({ top: kotak(x).top - tinggi, behavior: 'instant' });
+      };
       tanda(null);
       n.classList.remove('dragging');
       B.remove('is-sorting', 'seret-kumpulan', 'seret-tempat', 'seret-orang');
-      d.kad?.classList.remove('milik');
       d = null;
-      if (!jadi) { sebelah ? sebelah.before(n) : asal.append(n); return renderGuestTable(); }
+      if (!jadi) { sebelah ? sebelah.before(n) : asal.append(n); renderGuestTable(); return kekal(); }
+      simpanSeret(n, asal, ke, gerak, jenis);
+      kekal();
+    };
+    const simpanSeret = (n, asal, ke, gerak, jenis) => {
       if (jenis === 'orang') {
         if (ke) return commitPindahOrang(n.dataset.id, ke);
         const baru = n.parentElement;
@@ -1809,8 +1822,8 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
       if (!grip || e.button > 0 || d) return;
       e.preventDefault();
       const n = grip.closest('tr, .group-card, .ind'), jenis = n.matches('tr') ? 'orang' : n.matches('.ind') ? 'tempat' : 'kumpulan', atas = kotak(grip).top;
-      d = { el: n, jenis, asal: n.parentElement, sebelah: n.nextElementSibling, table: n.closest('table'), kad: jenis === 'orang' ? n.closest('.group-card') : null, id: e.pointerId, y: e.clientY, gerak: false, ke: null, atas: null };
-      d.kad?.classList.add('milik');
+      d = { el: n, jenis, asal: n.parentElement, sebelah: n.nextElementSibling, table: n.closest('table'), id: e.pointerId, y: e.clientY, mula: e.clientY, gerak: false, ke: null, atas: null };
+      document.body.style.minHeight = document.documentElement.scrollHeight + 'px'; // halaman tidak memendek semasa kumpulan ditutup
       B.add('is-sorting', 'seret-' + jenis);
       n.classList.add('dragging');
       // Elemen berpindah dalam halaman; pegang penunjuk pada dokumen supaya sentuhan tidak terputus
