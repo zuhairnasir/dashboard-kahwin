@@ -3733,7 +3733,19 @@ showToast(`Status '${item.description}' ditukar ke Belum.`, 'success', true);
     window.renderTugas?.();
   }
 
+  // Masukkan ramai tetamu sekali gus; id yang sudah ada dilangkau supaya tidak bertindih
+  function addGuests(label, rows) {
+    const ada = new Set(appData.guests.map(g => g.id)), baru = rows.filter(g => g.id && g.nama && !ada.has(g.id));
+    if (!baru.length) return 0;
+    pushHistoryState(label);
+    appData.guests.push(...baru.map(g => ({ pax: 1, paxRaw: String(g.pax || 1), side: 'Lelaki', kad: 'Belum Hantar', attendance: 'Belum Pasti', notes: '', ...g })));
+    saveData();
+    renderGuestTable();
+    return baru.length;
+  }
+
   window.dashboardApp = {
+    addGuests,
     getTugas: () => appData.tugas || [],
     changeTugas,
     showToast,
